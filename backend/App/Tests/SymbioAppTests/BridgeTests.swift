@@ -176,6 +176,53 @@ func malformedCommandsDoNotReachTheWorker(_ payload: JSON?) {
     #expect(offered(completed("저장했어요", changed: [special, missing, folder.path, link])) == .array([.string(special)]))
 }
 
+@Test func shareSummaryIsAskedForOnlyWhenSummaryMeetsSending() {
+    for text in ["이거 카톡으로 보낼 거야, 요약 붙여줘", "교수님께 메일 보낼 건데 요약 좀 같이 써줘",
+                 "이 파일 요약해서 공유할 거야", "요약 붙여줘"] {
+        #expect(asksShareSummary(text), "\(text)")
+    }
+    for text in ["회의록 요약해줘", "이 파일 한 줄로 요약해줘", "카톡으로 보낼 파일 찾아줘", "보고서 줘", ""] {
+        #expect(!asksShareSummary(text), "\(text)")
+    }
+}
+
+@Test func shareRequestsAskForThreeLinesUnlessTheUserSaidHowMany() {
+    #expect(shareSummaryRequest("회의록 요약해줘") == "회의록 요약해줘")
+    #expect(shareSummaryRequest("카톡으로 보낼 거야 한 줄 요약 붙여줘") == "카톡으로 보낼 거야 한 줄 요약 붙여줘")
+    #expect(shareSummaryRequest("카톡으로 보낼 거야 요약 붙여줘").hasSuffix("세 줄 이내로 요약해 줘)"))
+    let (bridge, worker, _) = makeBridge()
+    _ = bridge.command(["action": "submit", "text": "카톡으로 보낼 거야 요약 붙여줘"])
+    #expect(bridge.request == "카톡으로 보낼 거야 요약 붙여줘")  // the chip logic keeps reading the user's own words
+    #expect(worker.calls.contains { $0.contains("세 줄 이내") })
+}
+
+@Test func shareSummaryTextDropsMarkdownDressing() {
+    #expect(shareSummaryText("**요약**\n- 총액 3천만원\n* 기한 12/20\n") == "요약\n· 총액 3천만원\n· 기한 12/20")
+    #expect(shareSummaryText("  \n ") == nil)
+}
+
+@Test func completedEventCarriesTheSummaryWithTheOneFileToShare() throws {
+    let folder = try temporaryFolder()
+    let file = folder.appendingPathComponent("보고서.pdf").path
+    let other = folder.appendingPathComponent("다른.pdf").path
+    for path in [file, other] { FileManager.default.createFile(atPath: path, contents: Data()) }
+    let share = "이거 카톡으로 보낼 거야, 요약 붙여줘"
+
+    func event(_ message: UIMessage, _ request: String) -> JSON {
+        let (bridge, _, events) = makeBridge()
+        bridge.request = request
+        bridge.message(message)
+        return events.last
+    }
+    let done = event(completed("**핵심**\n- 총액 3천만원", found: [file]), share)
+    #expect(done["offer_paths"] == [.string(file)])  // 요약만 한 게 아니라 보내려는 말이라 칩이 뜬다
+    #expect(done["share_summary"] == "핵심\n· 총액 3천만원")
+    #expect(event(completed("총액 3천만원", found: [file]), "보고서 요약해줘")["share_summary"] == nil)
+    #expect(event(completed("후보 둘", found: [file, other]), share)["share_summary"] == nil)  // 파일이 하나로 정해져야 한다
+    #expect(event(completed("요약을 저장했어요", changed: [other], found: [file]), share)["share_summary"] == nil)
+    #expect(event(completed("  ", found: [file]), share)["share_summary"] == nil)
+}
+
 @Test func cancelWhenAlreadyIdleIsSilentlyIgnored() {
     let (bridge, worker, events) = makeBridge()
     worker.accepts = false  // 실행 중 작업이 없을 때의 AsyncRuntimeWorker 동작 재현

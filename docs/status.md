@@ -1,4 +1,4 @@
-# 현재 상태 (2026-12-02)
+# 현재 상태 (2026-12-09)
 
 이 문서는 최신 검증·미완료 작업·인수인계만 둔다. 완료 이력은 `git log`와 [`reviews/`](reviews/),
 진행 중인 작업 카드는 웹 패널(`~/.claude/voice-action/worklog.json`)이 맡는다.
@@ -32,6 +32,9 @@
 - 개발: 화면 반영 검사(`symbio-dev ui-check`), 지침을 `CLAUDE.md`·`AGENTS.md`·스킬로 나눔.
 
 # 미완료·다음 작업
+00. Spotlight 색인 파일 찾기(`claude/spotlight-index-search`): 맥에서 실측하지 못했다(작성 서버는 리눅스).
+    `mdfind`·`mdutil` 출력 형식, 한글 NFD 이름 질의, 큰 폴더 전후 시간은 맥에서 확인해야 한다. 리눅스 참고치: 파일 18,001개에서
+    `walk()` 0.32초, 후보 검증 0.0003초(Spotlight 질의 시간 제외). 문제가 있으면 `SYMBIO_NO_SPOTLIGHT=1`로 끈다.
 0. 실행 중 복구 루프(브랜치 `claude/recovery-loop`, 병합 전): 재생·테스트만 확인. 실제 모델로 R2·R3가 줄었는지,
    `escalation_model`을 켠 비용은 live 평가로 아직 재지 않았다. 끝부분 정책 오류(후보 미확인 등)는 여전히 바로 끝난다.
 1. 읽기 축: `read_whole_file`(5단계) 같은 긴 읽기가 약하다. 파인더 축은 파일 열기 도구 추가 뒤 다시 재야 한다.

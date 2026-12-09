@@ -310,6 +310,16 @@ func listDir(_ root: String, _ folder: [String], limit: Int) throws(OSFailure) -
     return (rows.sorted { pyLess($0.name, $1.name) }, more)
 }
 
+/// One file below root, stat'ed without following a link; nil unless it is a regular file.
+func statRegular(_ root: String, _ folder: [String], _ name: String) -> Row? {
+    guard let descriptor = try? openBelow(root, folder, O_RDONLY | O_DIRECTORY) else { return nil }
+    defer { close(descriptor) }
+    var info = stat()
+    guard fstatat(descriptor, name, &info, AT_SYMLINK_NOFOLLOW) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+    let mtime = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) * 1e-9
+    return Row(name: name, isDir: false, isFile: true, mtime: mtime, size: Int(info.st_size))
+}
+
 /// Roots come canonical from the config; resolving here would follow a link swapped in later.
 func walk(_ roots: [String], _ limits: SearchLimits) -> ([Entry], Bool) {
     var entries: [Entry] = []
@@ -452,12 +462,16 @@ func score(_ text: String, _ patterns: [NSRegularExpression], all: Bool) -> Int 
     patterns.reduce(0) { $0 + (all ? $1.count(text) : ($1.search(text) ? 1 : 0)) }
 }
 
+/// First stage: the name. With the extension: 'old.log' must find old.log.
+func nameMatches(_ entries: [Entry], _ patterns: [NSRegularExpression]) -> [(Entry, Int)] {
+    entries.map { ($0, score(fold($0.name), patterns, all: false)) }.filter { $0.1 > 0 }
+}
+
 /// (stage, matches, coverage of the content scan; empty before that stage).
 func search(_ entries: [Entry], _ patterns: [NSRegularExpression], _ limits: SearchLimits)
     -> (String, [(Entry, Int)], Coverage)
 {
-    // With the extension: 'old.log' must find old.log.
-    let byName = entries.map { ($0, score(fold($0.name), patterns, all: false)) }.filter { $0.1 > 0 }
+    let byName = nameMatches(entries, patterns)
     if !byName.isEmpty { return ("name", byName, Coverage()) }
     let byPath = entries.map { ($0, score(fold($0.folder.joined(separator: "/")), patterns, all: false)) }
         .filter { $0.1 > 0 }
@@ -631,18 +645,32 @@ func rootPaths(_ roots: [URL]) -> [String] { roots.map { pyPath($0.path) } }
 
 // MARK: - Tools
 
-public func findFiles(_ arguments: JSON, roots: [URL], limits: SearchLimits = SearchLimits()) throws(ToolError)
-    -> ToolResult
-{
+public func findFiles(
+    _ arguments: JSON, roots: [URL], limits: SearchLimits = SearchLimits(), index: (any FileIndex)? = defaultFileIndex
+) throws(ToolError) -> ToolResult {
     try validateArguments(findFilesDefinition, arguments)
     let roots = rootPaths(roots)
     let keywords = Array(unique(strings(arg(arguments, "keywords")).map { fold(prefix($0, 100)) }.filter { !$0.isEmpty })
         .prefix(maxKeywords))
     if keywords.isEmpty { throw .rejected("검색어가 비어 있습니다.") }
     let patterns = keywords.map(keywordPattern)
-    let (entries, walkCut) = walk(roots, limits)
-    let scope = try filter(entries, arguments, roots)
-    var (stage, matches, coverage) = search(scope, patterns, limits)
+    // The index answers the name stage alone; any other outcome takes the full walk below.
+    var stage = "name"
+    var matches: [(Entry, Int)] = []
+    var coverage = Coverage()
+    var walkCut = false
+    if let index, let words = indexWords(keywords) {
+        let (indexed, unanswered) = indexedEntries(index, words: words, roots: roots, limits)
+        // A root the index cannot answer for is walked, so it is never skipped.
+        let (rest, restCut) = unanswered.isEmpty ? ([], false) : walk(unanswered, limits)
+        matches = nameMatches(try filter(indexed + rest, arguments, roots), patterns)
+        walkCut = restCut
+    }
+    if matches.isEmpty {
+        let (entries, cut) = walk(roots, limits)
+        (stage, matches, coverage) = search(try filter(entries, arguments, roots), patterns, limits)
+        walkCut = cut
+    }
     let filtered = filterKeys.contains { truthy(arg(arguments, $0)) }
     var ranked = rank(matches)
     let contentWords = unique(strings(arg(arguments, "content_keywords")).prefix(maxKeywords).map { fold(prefix($0, 100)) })

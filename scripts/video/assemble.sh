@@ -2,11 +2,12 @@
 # 클립(01.mov, 02.mov …)을 순서대로 잇고 내레이션을 얹어 1080p mp4와 SRT를 만든다.
 # 사용: assemble.sh <클립 폴더> <내레이션 파일 또는 폴더> [결과.mp4]
 #  - 내레이션이 폴더면 01.m4a ↔ 01.mov 처럼 번호로 짝짓는다(말이 길면 마지막 화면을 멈춰 늘림).
+#    짝이 없는 클립은 연기 장면으로 보고 원래 소리를 그대로 둔다.
 #  - 파일 하나면 영상 전체에 얹는다(말이 길면 마지막 화면을 늘림).
 #  - 자막 문장은 captions.tsv(번호<TAB>문장). CAPTIONS=다른파일, ORIG_VOL=0.15(원본 소리).
 set -euo pipefail
 export LC_ALL="${LC_ALL:-en_US.UTF-8}"
-[[ $# -ge 2 ]] || { sed -n '2,6p' "$0"; exit 1; }
+[[ $# -ge 2 ]] || { sed -n '2,7p' "$0"; exit 1; }
 clips_dir="$1"; narration="$2"; out="${3:-symbio-demo.mp4}"
 captions="${CAPTIONS:-$(cd "$(dirname "$0")" && pwd)/captions.tsv}"
 orig_vol="${ORIG_VOL:-0.15}"
@@ -49,11 +50,13 @@ for clip in "${clips[@]}"; do
   len="$(dur "$clip")"; voice=""
   if [[ -d "$narration" ]]; then
     voice="$(find "$narration" -maxdepth 1 -type f -name "${key}[!0-9]*" | sort | head -1)"
-    if [[ -n "$voice" ]]; then len="$(max "$len" "$(dur "$voice")")"
-    else echo "주의: $name 에 맞는 내레이션 없음" >&2; fi
+    if [[ -n "$voice" ]]; then len="$(max "$len" "$(dur "$voice")")"; fi
   fi
+  # 폴더 방식에서 내레이션이 없는 클립은 연기 장면으로 보고 원래 소리를 그대로 둔다.
+  vol="$orig_vol"
+  if [[ -d "$narration" && -z "$voice" ]]; then vol=1; echo "원래 소리 유지: $name"; fi
   seg="$work/$(printf %03d "$i").mp4"
-  render "$clip" "$voice" "$len" "$orig_vol" "$seg"
+  render "$clip" "$voice" "$len" "$vol" "$seg"
   echo "file '$seg'" >> "$work/list.txt"
   len="$(dur "$seg")"; end="$(awk -v a="$start" -v b="$len" 'BEGIN{printf "%.3f", a+b}')"
   text="$([[ -f "$captions" ]] && awk -F'\t' -v k="$key" '$1==k{print $2}' "$captions" || true)"

@@ -3,16 +3,18 @@
 # 사용: assemble.sh <클립 폴더> <내레이션 파일 또는 폴더> [결과.mp4]
 #  - 내레이션이 폴더면 01.m4a ↔ 01.mov 처럼 번호로 짝짓는다(말이 길면 마지막 화면을 멈춰 늘림).
 #    짝이 없는 클립은 연기 장면으로 보고 원래 소리를 그대로 둔다.
+#  - 내레이션 자리에 - 를 주면 클립 소리를 그대로 이어 붙인다(말하면서 녹화한 경우).
 #  - 파일 하나면 영상 전체에 얹는다(말이 길면 마지막 화면을 늘림).
 #  - 자막 문장은 captions.tsv(번호<TAB>문장). CAPTIONS=다른파일, ORIG_VOL=0.15(원본 소리).
 set -euo pipefail
 export LC_ALL="${LC_ALL:-en_US.UTF-8}"
-[[ $# -ge 2 ]] || { sed -n '2,7p' "$0"; exit 1; }
+[[ $# -ge 2 ]] || { sed -n '2,8p' "$0"; exit 1; }
 clips_dir="$1"; narration="$2"; out="${3:-symbio-demo.mp4}"
 captions="${CAPTIONS:-$(cd "$(dirname "$0")" && pwd)/captions.tsv}"
 orig_vol="${ORIG_VOL:-0.15}"
 FF=(ffmpeg -nostdin -hide_banner -loglevel error -y)
-[[ -e "$narration" ]] || { echo "내레이션이 없습니다: $narration" >&2; exit 1; }
+if [[ "$narration" == "-" ]]; then narration=""; orig_vol=1; fi  # "-" = 내레이션 없이 클립 소리 그대로
+[[ -z "$narration" || -e "$narration" ]] || { echo "내레이션이 없습니다: $narration" >&2; exit 1; }
 work="$(mktemp -d)"; trap 'rm -rf -- "$work"' EXIT
 
 dur() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
@@ -54,7 +56,7 @@ for clip in "${clips[@]}"; do
   fi
   # 폴더 방식에서 내레이션이 없는 클립은 연기 장면으로 보고 원래 소리를 그대로 둔다.
   vol="$orig_vol"
-  if [[ -d "$narration" && -z "$voice" ]]; then vol=1; echo "원래 소리 유지: $name"; fi
+  if [[ -d "$narration" && -z "$voice" ]]; then vol=1; fi
   seg="$work/$(printf %03d "$i").mp4"
   render "$clip" "$voice" "$len" "$vol" "$seg"
   echo "file '$seg'" >> "$work/list.txt"

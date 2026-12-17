@@ -1,10 +1,10 @@
-# 최종 영상: 내일 할 일
+# 최종 영상: 할 일 (슬라이드 녹음 + 깔끔한 데모)
 
-터미널에서 `cd ~/Projects/Symbio && git pull` 뒤에:
+구성은 [shot-list.md](shot-list.md), 말할 거리는 [말할-거리.md](말할-거리.md).
 
-1. **연기 촬영·녹음**: [대본](shot-list.md)의 연기 장면은 아이폰 가로 촬영, 화면 장면 내레이션은 음성 메모(`03.m4a` 식 번호). 모두 AirDrop → 맥 `~/Downloads`.
-2. **녹화 모드**: `scripts/video/record_mode.sh on` (가짜 파일만 보임, 방해금지 켜기, 카카오톡은 나와의 채팅만).
-3. **녹화**: ⌘⇧5 → 전체 화면 녹화(마이크 끔)로 화면 장면마다 하나씩. 아이폰 클립과 함께 `~/Movies/Symbio-최종영상-클립/`에 `01.mov`~`15.mov`. 끝나면 `record_mode.sh off`.
-4. **합치기**: 내레이션 m4a를 `~/Movies/Symbio-내레이션/`에 모으고 `scripts/video/assemble.sh ~/Movies/Symbio-최종영상-클립 ~/Movies/Symbio-내레이션 ~/Desktop/symbio-demo.mp4`
+1. **슬라이드 녹음 3개** (`01`, `07`, `08`): 기존 슬라이드를 열고 ⌘⇧5 → 전체 화면 녹화, **옵션에서 마이크를 맥 내장으로**. 넘기면서 생각을 말한다. 틀려도 이어서 말하고 나중에 자른다.
+2. **데모 녹화 5개** (`02`~`06`): 먼저 `scripts/video/record_mode.sh on`(가짜 파일만 보임)과 방해금지. 같은 방식(마이크 켬)으로, 명령을 말하고 한마디 덧붙인다. 끝나면 `record_mode.sh off`.
+3. 클립을 `~/Movies/Symbio-최종영상-클립/`에 `01.mov`~`08.mov`로 둔다.
+4. **합치기**: `scripts/video/assemble.sh ~/Movies/Symbio-최종영상-클립 - ~/Desktop/symbio-final.mp4` (또는 저에게 "합쳐").
 
-참고: 1080p mp4 + 같은 이름의 `.srt`. 자막은 켜고 끄는 방식이다(맥 ffmpeg에 자막 새기기 기능이 없음). YouTube에는 `.srt`를 올리면 된다.
+결과: 1080p mp4 + `.srt`(데모 자막, YouTube에 올리면 켜고 끌 수 있음). 먼저 `cd ~/Projects/Symbio && git pull`.

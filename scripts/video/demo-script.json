@@ -5,7 +5,7 @@
       {"calls": [{"name": "local__find_files", "args": {"keywords": ["회의록"], "modified_after": "{week_ago}"}}]},
       {"text": "지난주 회의록은 팀회의_회의록.md 하나예요."}]},
     {"say": "팀회의 회의록 세 줄로 요약해 줘", "turns": [
-      {"calls": [{"name": "local__find_files", "args": {"keywords": ["팀회의", "회의록"]}}]},
+      {"calls": [{"name": "local__find_files", "args": {"keywords": ["회의록"], "modified_after": "{week_ago}"}}]},
       {"calls": [{"name": "filesystem__read_text_file", "args": {"path": "{dir}/회의록/팀회의_회의록.md"}}]},
       {"text": "• 발표는 다음 주 수요일 3시, 발표자는 나래\n• 설문 응답을 금요일까지 40건 모으기\n• 예산은 12만 원, 포스터 초안은 가온이 작성"}]},
     {"say": "과제_보고서.hwpx를 pdf로 바꿔 줘", "turns": [

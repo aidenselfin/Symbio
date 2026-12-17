@@ -5,18 +5,22 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$HOME/Applications/Symbio.app"
-dir="${DEMO_DIR:-$HOME/SymbioDemo}"
+# 시연 모드는 AirDrop이 떨어지는 다운로드 폴더에서 바로 한다.
+if [[ "${1:-}" == demo ]]; then dir="${DEMO_DIR:-$HOME/Downloads}"; else dir="${DEMO_DIR:-$HOME/SymbioDemo}"; fi
 [[ "${1:-}" == on || "${1:-}" == demo || "${1:-}" == off ]] || { echo "사용: record_mode.sh on|demo|off" >&2; exit 1; }
 [[ -d "$app" ]] || { echo "앱이 없습니다: $app" >&2; exit 1; }
-[[ "$1" == off ]] || bash "$here/make_demo_folder.sh" "$dir"
+if [[ "$1" == off ]]; then
+  bash "$here/make_demo_folder.sh" "$HOME/Downloads" clean
+else
+  bash "$here/make_demo_folder.sh" "$dir"
+fi
 pkill -x FinderChatPreview 2>/dev/null || true
 pkill -x symbio-bridge 2>/dev/null || true
 sleep 2
 if [[ "$1" == demo ]]; then
-  # 아이폰에서 AirDrop으로 받은 사진이 ~/Downloads에 떨어지므로 그 폴더도 허용한다(대본은 방금 받은 사진 하나만 쓴다).
-  open -n "$app" --env "VOICE_ACTION_ALLOWED_DIRECTORIES=[\"$dir\",\"$HOME/Downloads\"]" \
+  open -n "$app" --env "VOICE_ACTION_ALLOWED_DIRECTORIES=[\"$dir\"]" \
     --env "SYMBIO_DEMO_SCRIPT=$here/demo-script.json" --env SYMBIO_DEMO_VOICE=1
-  echo "시연 대본 모드: $dir 만 보이고 답은 대본대로입니다. 끝나면 record_mode.sh off"
+  echo "시연 대본 모드: $dir 에서 하고 답은 대본대로입니다. 끝나면 record_mode.sh off"
 elif [[ "$1" == on ]]; then
   open -n "$app" --env "VOICE_ACTION_ALLOWED_DIRECTORIES=[\"$dir\"]"
   echo "녹화 모드: $dir 만 보입니다. 끝나면 record_mode.sh off"

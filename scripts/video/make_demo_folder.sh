@@ -9,8 +9,8 @@ shared=""; [[ "$dir" == "$HOME/Downloads" ]] && shared=1
 manifest="$HOME/.symbio-demo-downloads"
 clean_shared() {
   [[ -f "$manifest" ]] || return 0
-  while IFS= read -r name; do rm -f -- "$dir/$name" "$dir/정치학특강_과제/$name"; done < "$manifest"
-  rmdir "$dir/정치학특강_과제" 2>/dev/null || true
+  while IFS= read -r name; do rm -f -- "$dir/$name" "$dir/정치학과제/$name"; done < "$manifest"
+  rmdir "$dir/정치학과제" 2>/dev/null || true
   rm -f -- "$manifest"
 }
 if [[ "${2:-}" == clean ]]; then [[ -z "$shared" ]] || clean_shared; exit 0; fi

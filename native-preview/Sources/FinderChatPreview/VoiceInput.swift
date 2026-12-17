@@ -176,7 +176,8 @@ final class VoiceInput: ObservableObject {
             return
         }
         // Held long enough to speak, but nothing above the noise floor: tell the user instead of silent drop.
-        if loudest < Self.speechFloor {
+        // 시연용(SYMBIO_DEMO_VOICE): 조용한 곳에서도 녹음이 전사까지 이어지게 한다. 평소 앱에는 없는 변수다.
+        if loudest < Self.speechFloor, ProcessInfo.processInfo.environment["SYMBIO_DEMO_VOICE"] == nil {
             try? FileManager.default.removeItem(at: current.url)
             Toast.shared.show("error", "목소리가 들리지 않았어요. 마이크 입력을 확인해 주세요.")
             return

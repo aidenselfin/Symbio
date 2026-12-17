@@ -363,9 +363,29 @@ public func runBridge(
         return 1
     }
     let inbox = BlockingQueue<BridgeInput>()
-    let worker = makeWorker(config) { inbox.put(.message($0)) }
+    // 시연 대본 모드(SYMBIO_DEMO_SCRIPT): 모델 답과 음성 전사만 대본이고 나머지는 진짜 코드다.
+    var demo: (model: DemoModel, voice: DemoVoice)?
+    if let path = ProcessInfo.processInfo.environment["SYMBIO_DEMO_SCRIPT"] {
+        do {
+            let script = try DemoScript.load(path: path, folder: config.allowedDirectories.first?.path ?? "")
+            demo = (DemoModel(script), DemoVoice(script))
+        } catch {
+            emit(["type": "error", "text": .string("시연 대본을 읽지 못했습니다 (\(typeName(error)))")])
+            return 1
+        }
+    }
+    let send: @Sendable (UIMessage) -> Void = { inbox.put(.message($0)) }
+    let worker: any BridgeWorker = demo.map { demo in
+        AsyncRuntimeWorker(config, send: send, modelFactory: { _, _ in demo.model }) as any BridgeWorker
+    } ?? makeWorker(config, send)
     purgeStale()
-    let bridge = NativeBridge(worker, emit: emit, voiceKey: config.voiceApiKey, roots: config.allowedDirectories)
+    let bridge: NativeBridge
+    if let demo {
+        bridge = NativeBridge(worker, emit: emit, voiceKey: config.voiceApiKey ?? "demo", roots: config.allowedDirectories,
+                              transcriber: { try await demo.voice.transcribe($0, $1) })
+    } else {
+        bridge = NativeBridge(worker, emit: emit, voiceKey: config.voiceApiKey, roots: config.allowedDirectories)
+    }
     var sources: [any DispatchSourceSignal] = []
     if handleSignals {
         signal(SIGPIPE, SIG_IGN)

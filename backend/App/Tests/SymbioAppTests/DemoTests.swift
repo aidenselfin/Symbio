@@ -46,3 +46,18 @@ private func script() throws -> DemoScript {
     #expect(try await voice.transcribe(clip, "k") == "회의록 찾아 줘")
     #expect(!FileManager.default.fileExists(atPath: file))
 }
+
+@Test func demoScriptFillsTheNewestFileOfTheGivenKinds() throws {
+    let folder = NSTemporaryDirectory() + "demo-latest-\(UUID().uuidString)"
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    try "a".write(toFile: folder + "/old.heic", atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)],
+                                          ofItemAtPath: folder + "/old.heic")
+    try "b".write(toFile: folder + "/IMG 1 새.HEIC", atomically: true, encoding: .utf8)
+    try "c".write(toFile: folder + "/newer.txt", atomically: true, encoding: .utf8)
+    let demo = try DemoScript(JSON.parse("""
+    {"scenes": [{"say": "x", "turns": []}]}
+    """), folder: folder, latestFolders: [])
+    #expect(demo.fillLatest(#"{"source": "{latest:heic,heif}"}"#) == #"{"source": "\#(folder)/IMG 1 새.HEIC"}"#)
+    #expect(demo.fillLatest("{latest:pdf}").hasSuffix("/없는파일"))
+}

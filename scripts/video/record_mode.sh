@@ -13,7 +13,8 @@ pkill -x FinderChatPreview 2>/dev/null || true
 pkill -x symbio-bridge 2>/dev/null || true
 sleep 2
 if [[ "$1" == demo ]]; then
-  open -n "$app" --env "VOICE_ACTION_ALLOWED_DIRECTORIES=[\"$dir\"]" \
+  # 아이폰에서 AirDrop으로 받은 사진이 ~/Downloads에 떨어지므로 그 폴더도 허용한다(대본은 방금 받은 사진 하나만 쓴다).
+  open -n "$app" --env "VOICE_ACTION_ALLOWED_DIRECTORIES=[\"$dir\",\"$HOME/Downloads\"]" \
     --env "SYMBIO_DEMO_SCRIPT=$here/demo-script.json" --env SYMBIO_DEMO_VOICE=1
   echo "시연 대본 모드: $dir 만 보이고 답은 대본대로입니다. 끝나면 record_mode.sh off"
 elif [[ "$1" == on ]]; then

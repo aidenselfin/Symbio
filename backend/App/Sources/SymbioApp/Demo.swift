@@ -12,9 +12,10 @@ public struct DemoScript: Sendable {
     }
 
     public let scenes: [Scene]
+    let folders: [String]
 
     /// `{dir}`(허용 폴더), `{today}`, `{week_ago}`(9일 전, yyyy-MM-dd)를 채운다.
-    public init(_ source: JSON, folder: String, today: Date = Date()) throws {
+    public init(_ source: JSON, folder: String, latestFolders: [String]? = nil, today: Date = Date()) throws {
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
         day.locale = Locale(identifier: "en_US_POSIX")
@@ -35,10 +36,38 @@ public struct DemoScript: Sendable {
         }
         guard !found.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         scenes = found
+        folders = [folder] + (latestFolders ?? [NSHomeDirectory() + "/Downloads"])
     }
 
     public static func load(path: String, folder: String) throws -> DemoScript {
         try DemoScript(JSON.parse(Data(contentsOf: URL(fileURLWithPath: path))), folder: folder)
+    }
+
+    /// `{latest:heic,heif}`를 그 형식 중 가장 최근에 바뀐 파일의 경로로 바꾼다(아이폰에서 방금 받은 사진 같은 것).
+    /// 허용 폴더와 `latestFolders`(기본 ~/Downloads)를 본다. 없으면 없는 경로로 두어 도구가 "파일 없음"을 알린다.
+    func fillLatest(_ text: String) -> String {
+        var result = text
+        while let open = result.range(of: "{latest:"), let close = result[open.upperBound...].firstIndex(of: "}") {
+            let extensions = result[open.upperBound..<close].split(separator: ",").map { $0.lowercased() }
+            let found = latest(extensions: Set(extensions)) ?? folders.first.map { $0 + "/없는파일" } ?? "/없는파일"
+            let escaped = found.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            result.replaceSubrange(open.lowerBound...close, with: escaped)
+        }
+        return result
+    }
+
+    func latest(extensions: Set<String>) -> String? {
+        var best: (path: String, date: Date)?
+        for folder in folders {
+            let urls = (try? FileManager.default.contentsOfDirectory(
+                at: URL(fileURLWithPath: folder), includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles])) ?? []
+            for url in urls where extensions.contains(url.pathExtension.lowercased()) {
+                let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                if best == nil || date > best!.date { best = (url.path, date) }
+            }
+        }
+        return best?.path
     }
 
     /// 글 안에서 가장 뒤에 나오는 장면의 대사.
@@ -70,7 +99,7 @@ public final class DemoModel: ModelClient, Sendable {
             let turn = scene.turns[done]
             let calls = (turn["calls"]?.arrayValue ?? []).enumerated().map { number, call in
                 ToolCall("demo\(index)_\(done)_\(number)", call["name"]?.stringValue ?? "",
-                         (call["args"] ?? .null).dumps())
+                         script.fillLatest((call["args"] ?? .null).dumps()))
             }
             return ModelTurn(turn["text"]?.stringValue, calls)
         }

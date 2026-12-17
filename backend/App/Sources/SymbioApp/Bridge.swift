@@ -77,6 +77,12 @@ public func quickList(_ sort: String, roots: [URL]) throws -> (String, [String])
     return (lines.joined(separator: "\n"), files.compactMap { $0["path"]?.stringValue })
 }
 
+/// "지난주 회의록 찾아줘": 파일을 찾아 달라는 말. 하나만 찾았으면 칩으로 바로 건넨다.
+public func asksToFind(_ text: String) -> Bool {
+    let plain = String(text.filter { !$0.isWhitespace && !".,!?~".contains($0) })
+    return ["찾아줘", "찾아주세요", "찾아줄래"].contains { plain.hasSuffix($0) }
+}
+
 /// Drag-chip files: what the command made or edited, else the found file if it was asked for.
 public func offerPaths(_ changed: [String], _ found: [String], wantsFile: Bool) -> [String] {
     var seen: Set<String> = []
@@ -165,7 +171,7 @@ public final class NativeBridge: @unchecked Sendable {  // voice fields behind `
                 emit(["type": "clarification", "text": .string(value.question),
                       "kind": .string(value.context.kind), "choices": .array(value.shownOptions.map { .string($0) })])
             case let .outcome(.completed(value)):
-                let wants = asksForFile(request)
+                let wants = asksForFile(request) || (value.foundPaths.count == 1 && asksToFind(request))
                 emit(["type": "completed", "text": .string(value.text),
                       "changed_paths": .array(value.changedPaths.map { .string($0) }),
                       "found_paths": .array(value.foundPaths.map { .string($0) }),

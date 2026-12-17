@@ -86,7 +86,12 @@ public struct DemoScript: Sendable {
 /// 몇 번째 답인지는 그 뒤에 쌓인 assistant 메시지 수로 정한다(요청을 다시 해도 처음부터 답한다).
 public final class DemoModel: ModelClient, Sendable {
     let script: DemoScript
-    public init(_ script: DemoScript) { self.script = script }
+    let think: Duration
+    /// `think`: 진짜 모델처럼 잠깐 생각한 뒤 답한다(첫 답은 이 시간, 이어지는 도구 호출은 1/3).
+    public init(_ script: DemoScript, think: Duration = .seconds(1.8)) {
+        self.script = script
+        self.think = think
+    }
 
     public func generate(
         _ messages: [JSON], _ tools: [ToolDefinition], allowTools: Bool, allowClarification: Bool
@@ -95,6 +100,7 @@ public final class DemoModel: ModelClient, Sendable {
             guard let content = message["content"], !content.isNull,
                   let scene = script.match(content.stringValue ?? content.text) else { continue }
             let done = messages[(index + 1)...].filter { $0["role"]?.stringValue == "assistant" }.count
+            try await Task.sleep(for: done == 0 ? think : think / 3)
             guard done < scene.turns.count else { return ModelTurn("시연 대본이 여기서 끝나요.", []) }
             let turn = scene.turns[done]
             let calls = (turn["calls"]?.arrayValue ?? []).enumerated().map { number, call in

@@ -300,3 +300,9 @@ func nativeTransportRealMCPApprovalWriteAndUndo() async throws {
     #expect(!FileManager.default.fileExists(atPath: target.path))
     await worker.shutdown()
 }
+
+@Test func askingToFindIsNotAskingForTheFileUnlessOneWasFound() {
+    #expect(asksToFind("지난주 회의록 찾아줘."))
+    #expect(asksToFind("회의록 찾아 줘"))
+    #expect(!asksToFind("회의록 찾아서 요약해줘"))
+}

@@ -260,13 +260,13 @@ private struct ChatPanel: View {
         let title = duplicateName
             ? "\(file.deletingLastPathComponent().lastPathComponent)/\(file.lastPathComponent)"
             : file.lastPathComponent
-        let tip = "\(file.path)\n끌어서 Finder·메일·슬랙 등에 복사하세요"
+        let tip = "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요"
         return HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.callout).lineLimit(1).truncationMode(.middle)
-                    Text("끌어서 다른 앱에 복사").font(.caption2).foregroundStyle(.secondary)
+                    Text("누르면 열기 · 끌어서 복사").font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)

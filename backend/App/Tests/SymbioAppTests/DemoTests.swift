@@ -16,7 +16,7 @@ private func script() throws -> DemoScript {
 }
 
 @Test func demoModelAnswersByTheLastSceneAndCountsTurnsAfterIt() async throws {
-    let model = DemoModel(try script())
+    let model = DemoModel(try script(), think: .zero)
     let ask: JSON = ["role": "user", "content": "직전 대화: 지워 줘\n\n회의록 찾아 줘"]
     let first = try await model.generate([ask], [])
     #expect(first.toolCalls.map(\.name) == ["local__find_files"])
@@ -32,7 +32,7 @@ private func script() throws -> DemoScript {
 }
 
 @Test func demoModelDoesNotCallToolsForUnscriptedSpeech() async throws {
-    let turn = try await DemoModel(try script()).generate([["role": "user", "content": "아무 말"]], [])
+    let turn = try await DemoModel(try script(), think: .zero).generate([["role": "user", "content": "아무 말"]], [])
     #expect(turn.toolCalls.isEmpty)
 }
 

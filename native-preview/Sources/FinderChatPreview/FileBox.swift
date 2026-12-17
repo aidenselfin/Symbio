@@ -68,7 +68,7 @@ final class FileBox {
         box.layer?.masksToBounds = true
         let chip = FileChip(frame: box.bounds)
         chip.file = file
-        chip.toolTip = "\(file.path)\n끌어서 Finder·메일·슬랙 등에 복사하세요"
+        chip.toolTip = "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요"
         // Deferred: the drop callback runs inside the chip's own drag session, which show() replaces.
         chip.onDropped = { [weak self] droppedFile in
             Task { @MainActor in self?.drop(file: droppedFile) }
@@ -162,7 +162,24 @@ final class FileChip: NSView, NSDraggingSource {
         isDragging = false
     }
 
+    /// 끌지 않고 누르기만 하면 연다. 문서·그림만 기본 앱으로 열고 나머지는 Finder에서 보여 준다
+    /// (.command 같은 파일은 여는 순간 실행된다).
+    private static let openable: Set<String> = [
+        "txt", "md", "csv", "pdf", "png", "jpg", "jpeg", "heic", "gif", "webp",
+        "doc", "docx", "ppt", "pptx", "xls", "xlsx", "hwp", "hwpx", "pages", "numbers", "key",
+    ]
+
     override func mouseUp(with event: NSEvent) {
+        if !isDragging, dragOrigin != nil, let file {
+            if !Self.isSafeRegularFile(file) {
+                onMissing?(file)
+            } else if Self.openable.contains(file.pathExtension.lowercased()),
+                      !FileManager.default.isExecutableFile(atPath: file.path) {
+                NSWorkspace.shared.open(file)
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+        }
         dragOrigin = nil
         isDragging = false
     }

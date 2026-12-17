@@ -376,7 +376,8 @@ public func runBridge(
     }
     let send: @Sendable (UIMessage) -> Void = { inbox.put(.message($0)) }
     let worker: any BridgeWorker = demo.map { demo in
-        AsyncRuntimeWorker(config, send: send, modelFactory: { _, _ in demo.model }) as any BridgeWorker
+        AsyncRuntimeWorker(config, send: send, modelFactory: { _, _ in demo.model },
+                           feedbackFactory: { _, _ in nil }) as any BridgeWorker  // 시연 중엔 피드백 분석을 돌리지 않는다
     } ?? makeWorker(config, send)
     purgeStale()
     let bridge: NativeBridge
@@ -400,7 +401,7 @@ public func runBridge(
     emit(["type": "config", "folders": .array(config.allowedDirectories.map { .string($0.path) }),
           "finder_reveal": .bool(config.finderReveal)])
     let project = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
-    if let notice = staleNotice(ProcessInfo.processInfo.environment["SYMBIO_APP_TREE"], project) {
+    if demo == nil, let notice = staleNotice(ProcessInfo.processInfo.environment["SYMBIO_APP_TREE"], project) {
         emit(["type": "notice", "text": .string(notice)])
     }
     worker.start()

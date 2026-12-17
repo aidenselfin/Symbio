@@ -56,6 +56,9 @@ let groupPattern = Pattern(
     #"묶|정리|분류|모아|비슷한|끼리|(?<![\w./\-])(?:group|organi[sz]e|sort\s+out)(?![\w./\-])"#,
     ignoreCase: true)
 
+/// "정치학특강 파일 좀 묶어줘": 파일을 묶어 달라는 말은 새 폴더를 만들어 옮기라는 요청이다(호출마다 승인은 그대로).
+private let bundleRequestPattern = Pattern(#"파일[^\n]{0,20}?묶어\s*(?:줘|주|놔|둬|줄래)"#)
+
 private let operationNegation = Pattern(
     #"(?:이동|복사|생성|변경)\s*(?:하지|말)|옮기지|옮겨\s*말|만들지|바꾸지|"#
         + #"(?:do\s+not|don't|never)\s+(?:move|rename|copy|mkdir)"#,
@@ -106,7 +109,7 @@ func operationRequested(_ tool: String, _ text: String) -> Bool {
     let pattern = [moveTool: movePattern, copyTool: copyPattern, mkdirTool: mkdirPattern][tool]!
     let plain = withoutQuotedText(text, actionPattern: pattern)
     if operationNegation.search(plain) || isMetaQuestion(plain, operationExplicitEnding) { return false }
-    return pattern.search(plain)
+    return pattern.search(plain) || (tool != copyTool && bundleRequestPattern.search(plain))
 }
 
 func openRequested(_ text: String) -> Bool {

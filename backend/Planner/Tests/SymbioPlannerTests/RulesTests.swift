@@ -247,3 +247,10 @@ func whichTypedQuestionsAreReallyConfirmations(question: String, refused: Bool) 
     #expect(writeRequested("요약을 memo.md에 써놔줘"))
     #expect(!writeRequested("원본은 수정하지 말고 내용만 읽어줘"))
 }
+
+@Test func bundlingFilesPermitsFolderAndMoveOnly() {
+    #expect(operationRequested(moveTool, "정치학특강 파일 좀 묶어줘"))
+    #expect(operationRequested(mkdirTool, "정치학특강 파일 좀 묶어줘"))
+    #expect(!operationRequested(copyTool, "정치학특강 파일 좀 묶어줘"))
+    #expect(!operationRequested(moveTool, "정치학특강 파일 묶어서 보여줘"))
+}

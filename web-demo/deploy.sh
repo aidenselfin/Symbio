@@ -10,13 +10,6 @@ fail() { echo "배포 실패: $*" >&2; echo "되돌리기: git checkout HEAD~1 -
 
 python3 -m py_compile server.py preflight.py || fail "문법 오류(서버는 건드리지 않음)"
 
-# 데모 시간(17:30~19:00)엔 재시작으로 관객 화면이 끊기지 않게 멈춘다. 꼭 필요하면 FORCE=1.
-hm=$(date +%H%M)
-if [ "${FORCE:-0}" != 1 ] && [ "$hm" -ge 1730 ] && [ "$hm" -lt 1900 ]; then
-  echo "데모 시간(17:30~19:00)이라 재시작하지 않음. 꼭 필요하면: FORCE=1 $0 $*" >&2
-  exit 2
-fi
-
 server_pid() { pgrep -f "^python3 server\.py .*--port $PORT( |\$)" | head -1; }
 old=$(server_pid)
 [ -n "$old" ] || fail "실행 중인 서버가 없음: systemctl --user restart symbio-demo"

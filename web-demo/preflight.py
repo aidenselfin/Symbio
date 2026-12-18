@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 PORT = int(os.environ.get("PORT", "8790"))
-DEFAULT_QR = os.environ.get("DEMO_QR_URL", "http://188.245.215.42:8790/")
+DEFAULT_QR = os.environ.get("DEMO_QR_URL", "")
 
 # index.html 예시 버튼과 같은 문장(앞 두 개는 바로 답, 뒤 두 개는 승인 칩)
 EXAMPLES = [
@@ -352,15 +352,17 @@ def main() -> int:
         ok(og in page and code == 200 and body[:8] == b"\x89PNG\r\n\x1a\n", f"링크 미리보기 그림 {code} {len(body)//1024}KB, og:image 절대 주소 {'맞음' if og in page else '틀림'}", "tunnel")
 
     print("3) QR 주소")
-    code, hdr, _, dt = fetch(args.qr, follow=False, timeout=8)
+    code, hdr, _, dt = fetch(args.qr, follow=False, timeout=8) if args.qr else (0, {}, b"", 0.0)
     loc = (hdr.get("Location") or hdr.get("location") or "").rstrip("/")
-    if pub:
+    if not args.qr:
+        print("  건너뜀: 고정 주소(DEMO_QR_URL)를 정하지 않음")
+    elif pub:
         ok(code == 302 and loc == pub.rstrip("/"), f"{args.qr} → {code} {loc or '(넘김 없음)'}", "qr")
     else:
         # 터널이 없으면 IP 주소가 직접 화면을 준다(음성 입력만 안 됨)
         ok(code == 200, f"{args.qr} → {code} (터널 없음: IP로 직접 화면)", "qr")
 
-    base = pub or args.qr.rstrip("/")
+    base = pub or args.qr.rstrip("/") or f"http://127.0.0.1:{PORT}"
     if args.no_examples:
         print("4) 예시 명령: 건너뜀")
     else:
@@ -428,7 +430,7 @@ def main() -> int:
     fails = [r for r in results if not r[0]]
     print(f"\n점검 {time.time() - t_start:.0f}초 · ", end="")
     if not fails:
-        print(f"모두 통과 ({len(results)}개). QR로 들어가면 {pub or args.qr} 화면이 뜹니다.")
+        print(f"모두 통과 ({len(results)}개). 주소: {base}")
         for w in warns:
             print(f"  ⚠ 경고: {w} — 실패는 아니지만 관객이 기다림을 느낄 수 있음(AI 응답 지연 확인)")
         return 0

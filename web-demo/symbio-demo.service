@@ -1,13 +1,17 @@
+# 저장소를 ~/symbio 에 받았을 때의 예시. 위치가 다르면 WorkingDirectory와 ExecStart를 고친다.
 [Unit]
 Description=Symbio 웹 체험판 (8790) + HTTPS 임시 터널
 After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/vibe-dev/symbio-web-demo/web-demo
-Environment=CLOUDFLARED=/home/vibe-dev/.t3/tools/cloudflared/2026.10.4/linux-x64/cloudflared
+WorkingDirectory=%h/symbio/web-demo
+# cloudflared가 PATH에 없으면 실행 파일 경로로 바꾼다.
+Environment=CLOUDFLARED=cloudflared
 Environment=PORT=8790
-ExecStart=/home/vibe-dev/symbio-web-demo/web-demo/run-public.sh
+# 포스터 QR처럼 고정 주소로 안내할 때만 적는다.
+#Environment=DEMO_QR_URL=http://<서버 IP>:8790/
+ExecStart=%h/symbio/web-demo/run-public.sh
 Restart=always
 RestartSec=5
 KillMode=control-group

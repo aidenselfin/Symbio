@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Symbio 웹 체험판 서버 (표준 라이브러리 전용, 학교 Qwen 3.8 API 연동).
+"""Symbio 웹 체험판 서버 (Python 3.9+ 표준 라이브러리만 사용).
 
 실행:
-  python3 symbio-demo/server.py
-  python3 symbio-demo/server.py --port 8787 --host 0.0.0.0
+  python3 web-demo/server.py                  # http://127.0.0.1:8787, 키가 없으면 예시 버튼 4개만
+  python3 web-demo/server.py --host 0.0.0.0   # 같은 와이파이의 다른 기기에도 열기
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,6 +34,9 @@ GROQ_MODEL = "openai/gpt-oss-120b"
 # 120b가 한도(429)·서버 오류로 막히면 같은 Groq의 작은 모델로 넘긴다(모델마다 한도가 따로라 대개 살아 있다).
 GROQ_FALLBACK_MODEL = os.environ.get("DEMO_GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
 ALLOWED_ROOT = "/Downloads"
+# 가상 폴더의 파일 날짜가 2026-12-02에 멈춰 있어, 실제 날짜를 쓰면 '이번 주 회의록'이 날이 갈수록 안 된다(12-19 실측 1/3).
+# 체험판 속 '오늘'도 같은 날로 고정한다. 화면 안내와 AI 지침이 이 날짜를 밝힌다.
+DEMO_TODAY = date(2026, 12, 2)
 
 _groq_cooldown_until = 0.0
 _provider_mode = "auto"  # auto (Groq 우선, 실패 시 학교 Qwen 폴백) | groq | qwen
@@ -51,7 +54,7 @@ LIMIT_PER_SESSION = int(os.environ.get("DEMO_LIMIT_PER_SESSION", "60"))  # 한 �
 LIMIT_GLOBAL_CMDS = int(os.environ.get("DEMO_LIMIT_GLOBAL", "1500"))  # 전체 하루 명령 수(관객 100명×10번 + 점검·시험 몫, 비용은 하루 3달러 안팎)
 LIMIT_GLOBAL_LLM = int(os.environ.get("DEMO_LIMIT_LLM", "3000"))     # 전체 하루 AI 호출 수
 DATA_DIR = HERE / "data"
-QR_URL = os.environ.get("DEMO_QR_URL", "http://188.245.215.42:8790/")  # 포스터 QR 주소: 터널이 바뀌면 열린 화면이 여기로 다시 들어와 새 터널로 넘어간다
+QR_URL = os.environ.get("DEMO_QR_URL", "")  # 고정 주소(QR 등)가 있으면 적는다: 터널이 바뀌면 열린 화면이 여기로 다시 들어와 새 터널로 넘어간다
 _usage_lock = threading.Lock()
 _usage: dict[str, Any] = {}
 
@@ -124,7 +127,7 @@ def load_qwen_env() -> dict[str, str]:
     candidates = [
         HERE / ".env",
         PROJECT_ROOT / ".env",
-        Path.home() / "voice-action-AI" / ".voice-action" / "config.env",
+        PROJECT_ROOT / ".voice-action" / "config.env",  # 맥 앱과 같은 키 파일
     ]
     for candidate in candidates:
         if candidate.exists():
@@ -138,6 +141,20 @@ def load_qwen_env() -> dict[str, str]:
         if os.environ.get(k):
             env[k] = os.environ[k]
     return env
+
+
+class NoModelError(RuntimeError):
+    """AI 키가 하나도 없다: 예시 명령은 녹화한 판단으로, 나머지는 안내 문구로 답한다."""
+
+
+def model_label() -> str:
+    """지금 먼저 부르는 모델 이름(화면 표시용)."""
+    env = load_qwen_env()
+    if _provider_mode != "qwen" and env.get("GROQ_API_KEY"):
+        return GROQ_MODEL
+    if env.get("SCHOOL_QWEN_BASE_URL") and env.get("SCHOOL_QWEN_API_KEY"):
+        return env.get("SCHOOL_QWEN_MODEL") or DEFAULT_MODEL
+    return "AI 키 없음 · 예시 버튼만"
 
 
 def format_size(size_bytes: int) -> str:
@@ -298,16 +315,14 @@ def normalize_virtual_path(raw: str) -> tuple[str | None, str | None]:
     """가상 경로를 정규화하고 허용 폴더(/Downloads) 밖이면 차단 오류 반환."""
     if not raw or not isinstance(raw, str):
         return ALLOWED_ROOT, None
-    p = raw.strip().replace("\\", "/")
+    p = re.sub(r"^/Users/[^/]+/Downloads(?=/|$)", "~/Downloads", raw.strip().replace("\\", "/"))
     # 사용자가 흔히 쓰는 표현 보정
     for prefix in (
         "~/Downloads/시연테스트",
-        "/Users/juhyeon/Downloads/시연테스트",
         "Downloads/시연테스트",
         "/시연테스트",
         "시연테스트",
         "~/Downloads",
-        "/Users/juhyeon/Downloads",
         "Downloads",
         "다운로드",
         "/다운로드",
@@ -676,7 +691,7 @@ class DemoSession:
         action = req["action"]
         args = req["args"]
         snapshot_before = copy.deepcopy(self.fs)
-        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        now = f"{DEMO_TODAY.isoformat()} 15:30"
 
         if action == "delete_file":
             p = args["path"]
@@ -771,7 +786,7 @@ class DemoSession:
         if src == dst:
             return {"error": "이미 보관함 폴더 안에 있는 파일입니다."}
         snapshot_before = copy.deepcopy(self.fs)
-        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        now = f"{DEMO_TODAY.isoformat()} 15:30"
         if archive_dir not in self.fs:
             self.fs[archive_dir] = {"type": "dir", "mtime": now}
         self.fs[dst] = self.fs.pop(src)
@@ -1017,12 +1032,11 @@ MUTATING_TOOLS = {"delete_file", "batch_delete_files", "organize_files", "move_f
 # 늘 붙이면 '아메리카노 한 잔에 얼마야?'가 영수증을 안 읽고 일반 가격을 답했다(8/8). 기간 말이 있을 때만 붙인다.
 PERIOD_RE = r"(이번|지난|저번|다음)\s*(주|달)|이번\s*월|지난\s*월|오늘|어제|그저께|this\s+(week|month)|last\s+(week|month)|today|yesterday"
 def _date_context(fs: dict[str, dict[str, Any]] | None = None, user_text: str = "") -> str:
-    from datetime import timedelta, timezone
-    today = datetime.now(timezone(timedelta(hours=9))).date()
+    today = DEMO_TODAY
     wd = "월화수목금토일"
     mon = today - timedelta(days=today.weekday())
     f = lambda d: f"{d.isoformat()}({wd[d.weekday()]})"
-    text = (f"[오늘 날짜(한국 시간)] {f(today)}. 이번 주 {f(mon)}~{f(mon + timedelta(days=6))}, "
+    text = (f"[오늘 날짜(체험판 속 날짜로 고정)] {f(today)}. 이번 주 {f(mon)}~{f(mon + timedelta(days=6))}, "
             f"지난주 {f(mon - timedelta(days=7))}~{f(mon - timedelta(days=1))}, 이번 달 {today.year}년 {today.month}월. "
             "'이번 주·지난주·이번 달'처럼 기간을 물으면 이 범위 안 날짜의 파일만 센다.")
     if not fs:
@@ -1051,14 +1065,13 @@ def _date_context(fs: dict[str, dict[str, Any]] | None = None, user_text: str = 
 # '지난주 회의록 보여줘'에 AI가 회의록_11월까지 읽어 코드가 셋 다 보여 줬다(실측 3/3).
 # 기간 말이 하나만 있으면 그 기간의 파일 경로를 돌려준다(없거나 둘 이상이면 None).
 def _period_paths(fs: dict[str, dict[str, Any]], user_text: str) -> set[str] | None:
-    from datetime import timedelta, timezone
     pats = [("today", r"오늘|today"), ("yday", r"어제|yesterday"), ("tw", r"이번\s*주|this\s+week"),
             ("lw", r"(지난|저번)\s*주|last\s+week"), ("tm", r"이번\s*(달|월)|this\s+month"),
             ("lm", r"(지난|저번)\s*(달|월)|last\s+month")]
     hit = [k for k, r in pats if re.search(r, user_text, re.I)]
     if len(hit) != 1:
         return None
-    today = datetime.now(timezone(timedelta(hours=9))).date()
+    today = DEMO_TODAY
     mon = today - timedelta(days=today.weekday())
     first = today.replace(day=1)
     a, b = {"today": (today, today), "yday": (today - timedelta(days=1),) * 2,
@@ -1169,7 +1182,7 @@ def call_llm(messages: list[dict[str, Any]], on_wait: Any = None) -> tuple[dict[
             suffix = " (폴백)" if _provider_mode == "auto" and groq_key else ""
             return data, f"학교 {qwen_model}{suffix}"
 
-        raise RuntimeError("사용 가능한 LLM 설정(Groq 또는 학교 Qwen)이 없습니다.")
+        raise NoModelError("지금은 AI 키가 없어 예시 버튼 4개만 체험할 수 있어요. 폴더를 바꿨다면 '초기화'를 먼저 눌러 주세요.")
     finally:
         _llm_semaphore.release()
 
@@ -1338,6 +1351,29 @@ PENDING_AFFIRM_RE = re.compile(
 def affirm_by_command(session: "DemoSession", user_text: str) -> bool:
     t = re.sub(r"[\s.,!?~…·'\"]+", "", user_text.strip().lower())
     return session.pending is not None and 0 < len(t) <= 12 and bool(PENDING_AFFIRM_RE.fullmatch(t))
+
+
+# 체험판에 없는 기능은 AI에 맡기지 않고 코드가 바로 알린다. AI에 맡기면 메일 요청에 '첨부해 드릴 수도 있어요'라고 하거나
+# 번역했다며 빈칸만 주는 답이 나왔다(12-19 실측 9회 중 5회). (기능 이름, 찾는 말, 덧붙일 안내)
+_DO = r"\s*(해|하|시켜|좀|줘|주)"
+_FILE_HINT = "파일 찾기, 요약, 옮기기, 이름 바꾸기, 정리, 삭제는 여기서 해 볼 수 있어요."
+_MAC_HINT = "Mac 앱에서는 돼요. " + _FILE_HINT
+UNSUPPORTED: list[tuple[str, re.Pattern[str], str]] = [(n, re.compile(rx, re.I), h) for n, rx, h in [
+    ("메일·메신저로 보내기", r"(메일|카톡|카카오톡|문자|슬랙|메신저)[^.?!]{0,12}(보내\s*(줘|주|라)|전송" + _DO + r"|발송" + _DO + ")", _FILE_HINT),
+    ("압축", r"압축\s*(을|를)?\s*(좀\s*)?(해|하|풀)|zip\s*(파일)?(으로|로)\s*(묶|만들|압축)", _FILE_HINT),
+    ("웹 검색", r"https?://|(네이버|구글|인터넷|웹|유튜브)(에서|에|으로|로)[^.?!]{0,20}(검색|찾아|열어|들어가)|날씨[^.?!]{0,8}(알려|검색|어때)", _FILE_HINT),
+    ("다른 앱 열기", r"(카카오톡|카톡|크롬|사파리|유튜브|슬랙|파인더|터미널|엑셀|파워포인트|앱)(을|를)?\s*(열어|켜|실행" + _DO + ")", _FILE_HINT),
+    ("파일 복사", r"복사본[^.?!]{0,8}만들|(복사|복제)" + _DO, _MAC_HINT),
+    ("형식 변환", r"(변환|컨버트)" + _DO + r"|(pdf|워드|docx?|hwpx?|한글 파일|엑셀|xlsx?|jpe?g|png)(로|으로)\s*(바꿔|바꾸|만들)", _MAC_HINT),
+    ("새 글 저장·내용 고치기", r"저장" + _DO + r"|(파일|문서|메모)(을|를)?\s*(하나\s*)?(새로\s*)?(만들어|작성" + _DO + r"|써\s*줘)|(내용|본문|(?<!한)글)(을|를)?[^.?!]{0,15}(고쳐|수정" + _DO + "|바꿔)", _MAC_HINT),
+]]
+
+
+def unsupported_by_command(text: str) -> tuple[str, str] | None:
+    """없는 기능을 시키는 말이면 (기능 이름, 안내). 이름 바꾸기·부정·긴 말은 AI에 맡긴다."""
+    if len(text) > 60 or re.search(r"이름|말고|하지\s*마|않", text):
+        return None
+    return next(((name, hint) for name, rx, hint in UNSUPPORTED if rx.search(text)), None)
 
 
 # 승인 대기 없이 '승인'·'진행해'·'ㄱㄱ'만 치면 AI가 엉뚱하게 '5개 파일을 삭제할까요?'를 만들거나(실측 1/3) 폴더 목록을 읽었다('확인' 2/2).
@@ -1704,6 +1740,26 @@ def run_agent_turn(session: DemoSession, user_text: str, emit: Any = None,
             }
             send_event("done", result)
             return result
+        missing = unsupported_by_command(user_text)
+        if missing:
+            name, hint = missing
+            reply_text = f"{name}: 이 체험판에서는 지원하지 않아요. {hint}"
+            step_obj = {"id": "tool_unsupported", "kind": "tool", "tool": "unsupported", "title": f"지원하지 않는 기능 · {name}",
+                        "subtitle": "AI 호출 없이 바로", "status": "auto_ok", "detail": f"입력: {user_text}"}
+            send_event("step_start", {**step_obj, "status": "running"})
+            send_event("step_done", step_obj)
+            session.history.append({"role": "user", "content": user_text})
+            session.history.append({"role": "assistant", "content": reply_text})
+            result = {
+                "reply": reply_text, "trace": [{"tool": "unsupported", "args": {}, "status": "auto_ok", "detail": name}],
+                "steps": [step_obj], "summary_line": "지원하지 않는 기능 안내",
+                "total_ms": int((time.time() - started_all) * 1000), "blocked": False,
+                "used_model": "AI 호출 없음 · 바로 안내", "pending": session.pending, "result_chips": [],
+                "files": session.snapshot_tree(), "can_undo": len(session.undo_stack) > 0,
+                "undo_label": session.undo_stack[-1]["label"] if session.undo_stack else None,
+            }
+            send_event("done", result)
+            return result
         targets = deictic_open_targets(session, user_text)
         if targets:
             steps_d, trace_d, parts, chips = [], [], [], []
@@ -1857,16 +1913,16 @@ def run_agent_turn(session: DemoSession, user_text: str, emit: Any = None,
                             "status": "running",
                         }),
                     )
-                except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+                except (urllib.error.URLError, TimeoutError, OSError, ValueError, NoModelError) as e:
                     # Groq·학교 Qwen이 모두 안 되면 예시 명령만은 녹화한 AI 판단으로 끝까지 보여 준다.
                     replay_script = replay_for(session, user_text) if round_idx == 1 else None
                     if replay_script is None:
-                        if round_idx == 1 and replay_needs_reset(session, user_text):
+                        if not isinstance(e, NoModelError) and round_idx == 1 and replay_needs_reset(session, user_text):
                             sys.stderr.write(f"[turn-error] AI 연결 실패, 폴더 변경으로 녹화 불가: {user_text[:40]}\n")
                             raise RuntimeError("AI 연결이 잠시 끊겼어요." + RESET_HINT) from e
                         raise
                     sys.stderr.write(f"[replay] AI 연결 실패({type(e).__name__}) -> 녹화 답: {user_text[:40]}\n")
-                    used_model = "AI 연결 장애 · 미리 받아 둔 판단"
+                    used_model = ("AI 키 없음" if isinstance(e, NoModelError) else "AI 연결 장애") + " · 미리 받아 둔 판단"
                     data = replay_script[0]
             llm_ms = int((time.time() - t_llm) * 1000)
 
@@ -2251,7 +2307,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             with sess.lock:
                 self._send_json({
                     "allowed_root": ALLOWED_ROOT,
-                    "model": load_qwen_env().get("SCHOOL_QWEN_MODEL") or DEFAULT_MODEL,
+                    "model": model_label(),
                     "files": sess.snapshot_tree(),
                     "pending": sess.pending,
                     "can_undo": len(sess.undo_stack) > 0,
@@ -2270,7 +2326,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/health":
-            self._send_json({"ok": True, "inflight": _inflight, "model": GROQ_MODEL if _provider_mode == "groq" else (load_qwen_env().get("SCHOOL_QWEN_MODEL") or DEFAULT_MODEL)})
+            self._send_json({"ok": True, "inflight": _inflight, "model": model_label()})
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)
@@ -2468,7 +2524,7 @@ def main() -> None:
     _usage_load()
     global MAX_CONCURRENT_LLM, _llm_semaphore, _provider_mode
     ap = argparse.ArgumentParser(description="Symbio 웹 체험판 서버")
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0이면 같은 네트워크의 다른 기기에서도 접속")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--max-concurrent", type=int, default=MAX_CONCURRENT_LLM, help="동시 LLM 호출 최대 수 (기본 20, 최대 20)")
     ap.add_argument("--provider", choices=("auto", "qwen", "groq"), default="auto", help="LLM 모드 (auto|qwen|groq)")
@@ -2478,12 +2534,11 @@ def main() -> None:
     _llm_semaphore = threading.BoundedSemaphore(MAX_CONCURRENT_LLM)
     _provider_mode = args.provider
 
-    lan_ip = detect_lan_ip()
     server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
-    primary_label = f"Groq {GROQ_MODEL}" if _provider_mode in ("auto", "groq") else f"학교 {load_qwen_env().get('SCHOOL_QWEN_MODEL') or DEFAULT_MODEL}"
-    print(f"Symbio 웹 체험판 실행 중 (우선 모델: {primary_label}, 모드: {_provider_mode}, 동시호출 상한: {MAX_CONCURRENT_LLM})")
-    print(f"  내 맥북 접속:      http://127.0.0.1:{args.port}")
-    print(f"  학교 와이파이 공유: http://{lan_ip}:{args.port}")
+    print(f"Symbio 웹 체험판 실행 중 (모델: {model_label()})")
+    print(f"  이 컴퓨터:         http://127.0.0.1:{args.port}")
+    if args.host == "0.0.0.0":
+        print(f"  같은 네트워크 기기: http://{detect_lan_ip()}:{args.port}")
     sys.stdout.flush()
     try:
         server.serve_forever()

@@ -1,9 +1,14 @@
-# 현재 상태 (2026-12-09)
+# 현재 상태 (2026-12-19)
 
 이 문서는 최신 검증·미완료 작업·인수인계만 둔다. 완료 이력은 `git log`와 [`reviews/`](reviews/),
 진행 중인 작업 카드는 웹 패널(`~/.claude/voice-action/worklog.json`)이 맡는다.
 
 # 최근 검증
+- 2026-12-19 1.0.0 준비(맥, macOS 27.2·Swift 6.4.2, 브랜치 `t3/symbio-release-prep`): 네이티브 앱 빌드 성공.
+  실제 모델(Groq gpt-oss-120b) 지침 회귀 **58/60**(무효 0. `find_choose_two`·`org_group_keyword_move` 각 2/3),
+  재생 **108/108**, 변형 L1~L3 각 **97/97**. 고친 패키지 테스트 Search 70·App 68·Dev 77 통과, 나머지 11개 패키지는 고치기 전 점검에서 모두 통과.
+  `scripts/check.sh full`을 한 번에 끝까지 돌린 것은 아니다(맥에 Xcode 없이 명령행 도구만 있어 테스트 매크로 경로를 손으로 넣음).
+  앱을 띄우는 테스트 2개와 화면 확인은 하지 않았다. 자세한 표는 [`reviews/2026-12-19-release-prep.md`](reviews/2026-12-19-release-prep.md).
 - 2026-12-01 최근 파일 삭제 수정 + 한글 NFD→NFC 정규화·자모 보정(`work/latest-file`, `work/hangul-path-check` 병합):
   실제 모델(Groq gpt-oss-120b) `가장 최근 파일 지워줘` **0/6 → 6/6**, 한글 폴더·파일 **0/6 → 6/6**,
   지침 회귀 **59/60**(이전 51·54·52/60), 한글 과제 **8/18 → 16/18**(`org_group_keyword_move`는 4/6 잔여).
@@ -33,7 +38,7 @@
 
 # 미완료·다음 작업
 00. Spotlight 색인 검색은 맥 실측 뒤 기본으로 껐다(새 파일이 약 1분 늦게 들어옴, decisions.md 2026-12-19). 켜려면 `SYMBIO_SPOTLIGHT=1`.
-0a. 요약 붙여 보내기(브랜치 `claude/share-with-summary`): 리눅스에는 AppKit·SQLite3가 없어 빌드와 `swift test`를 못 돌렸다. 말 판별·요약 다듬기 함수(`asksShareSummary`·`shareSummaryRequest`·`shareSummaryText`)만 따로 실행해 맞는 것을 봤다. **맥에서 `scripts/check.sh full`부터 돌리고** 아래를 확인:
+0a. 요약 붙여 보내기: 맥에서 빌드와 자동 테스트는 통과했다. 화면은 아직 사람이 보지 않았다. 앱에서 아래를 확인:
     ① 파일을 창에 끌어다 놓고 "이거 카톡으로 보낼 거야, 요약 붙여줘" → 칩에 `요약 복사` 버튼이 보이는가(창 열림·닫힘 둘 다)
     ② 칩을 카톡 입력창에 끌어 파일이 첨부되고, 이어서 ⌘V로 요약이 붙는가(끌기 시작 때 알림이 뜨는가)
     ③ `요약 복사` 버튼만 눌러도 클립보드에 들어가는가 ④ "회의록 요약해줘"에는 칩이 안 뜨는가 ⑤ 원본 파일이 그대로인가

@@ -35,6 +35,11 @@
 00. Spotlight 색인 파일 찾기(`claude/spotlight-index-search`): 맥에서 실측하지 못했다(작성 서버는 리눅스).
     `mdfind`·`mdutil` 출력 형식, 한글 NFD 이름 질의, 큰 폴더 전후 시간은 맥에서 확인해야 한다. 리눅스 참고치: 파일 18,001개에서
     `walk()` 0.32초, 후보 검증 0.0003초(Spotlight 질의 시간 제외). 문제가 있으면 `SYMBIO_NO_SPOTLIGHT=1`로 끈다.
+0a. 요약 붙여 보내기(브랜치 `claude/share-with-summary`): 리눅스에는 AppKit·SQLite3가 없어 빌드와 `swift test`를 못 돌렸다. 말 판별·요약 다듬기 함수(`asksShareSummary`·`shareSummaryRequest`·`shareSummaryText`)만 따로 실행해 맞는 것을 봤다. **맥에서 `scripts/check.sh full`부터 돌리고** 아래를 확인:
+    ① 파일을 창에 끌어다 놓고 "이거 카톡으로 보낼 거야, 요약 붙여줘" → 칩에 `요약 복사` 버튼이 보이는가(창 열림·닫힘 둘 다)
+    ② 칩을 카톡 입력창에 끌어 파일이 첨부되고, 이어서 ⌘V로 요약이 붙는가(끌기 시작 때 알림이 뜨는가)
+    ③ `요약 복사` 버튼만 눌러도 클립보드에 들어가는가 ④ "회의록 요약해줘"에는 칩이 안 뜨는가 ⑤ 원본 파일이 그대로인가
+    ⑥ 세 줄 이내로 요약이 오는가(실제 모델, `symbio-dev ui-check run`의 `share-summary-chip`도 같이)
 0. 실행 중 복구 루프(브랜치 `claude/recovery-loop`, 병합 전): 재생·테스트만 확인. 실제 모델로 R2·R3가 줄었는지,
    `escalation_model`을 켠 비용은 live 평가로 아직 재지 않았다. 끝부분 정책 오류(후보 미확인 등)는 여전히 바로 끝난다.
 1. 읽기 축: `read_whole_file`(5단계) 같은 긴 읽기가 약하다. 파인더 축은 파일 열기 도구 추가 뒤 다시 재야 한다.

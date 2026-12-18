@@ -30,7 +30,11 @@ final class Backend: ObservableObject {
     @Published var attachment: String?
     // Files the command made, edited or was asked for (at most 5), each a chip the user drags out;
     // with the chat window closed they also float over other apps.
-    @Published var dragFiles: [URL] = [] { didSet { if dragFiles.isEmpty { FileBox.shared.show([]) } } }
+    @Published var dragFiles: [URL] = [] {
+        didSet { if dragFiles.isEmpty { shareSummary = nil; FileBox.shared.show([]) } }
+    }
+    /// Paste-ready summary of the single chip file ("카톡으로 보낼 거야, 요약 붙여줘"); the chip copies it to the clipboard.
+    @Published var shareSummary: String?
     @Published var online = false
     @Published var pending = false { didSet { if !pending { Toast.shared.thinking(nil) } } }
     @Published var transcribing = false
@@ -269,6 +273,7 @@ final class Backend: ObservableObject {
                 append(type == "error" ? "error" : "assistant", text)
                 if type == "completed" {
                     dragFiles = (value["offer_paths"] as? [String] ?? []).compactMap(offerable)
+                    shareSummary = dragFiles.count == 1 ? value["share_summary"] as? String : nil
                     // canBecomeMain: the menu-bar item's own window is visible but is not the chat
                     if !dragFiles.isEmpty, !chatShown || value["show_box"] as? Bool == true { FileBox.shared.show(dragFiles) }
                 }
@@ -346,6 +351,17 @@ final class Backend: ObservableObject {
         }
         guard allowed else { return nil }
         return URL(fileURLWithPath: resolved)
+    }
+
+    /// Puts the share summary on the clipboard so ⌘V in the chat app pastes it next to the dragged file.
+    @discardableResult
+    func copyShareSummary() -> Bool {
+        guard let text = shareSummary, !text.isEmpty else { return false }
+        let board = NSPasteboard.general
+        board.clearContents()
+        guard board.setString(text, forType: .string) else { return false }
+        Toast.shared.show("notice", "요약을 복사했어요. 파일을 놓은 뒤 ⌘V로 붙여 넣으세요.")
+        return true
     }
 
     func removeDragFile(_ file: URL) {

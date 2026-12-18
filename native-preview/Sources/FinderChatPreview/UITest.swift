@@ -48,6 +48,7 @@ enum UITest {
             "chips": ChoiceChips.shared.shownLabels ?? NSNull(),
             "file_box": FileBox.shared.shownFiles ?? NSNull(),
             "drag_files": backend.dragFiles.map(\.lastPathComponent),
+            "share_summary": backend.shareSummary ?? NSNull(),
             "messages": backend.messages.map { "\($0.role): \($0.text)" },
         ]
     }

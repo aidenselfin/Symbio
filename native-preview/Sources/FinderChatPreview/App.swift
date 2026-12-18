@@ -260,23 +260,34 @@ private struct ChatPanel: View {
         let title = duplicateName
             ? "\(file.deletingLastPathComponent().lastPathComponent)/\(file.lastPathComponent)"
             : file.lastPathComponent
-        let tip = "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요"
+        let hasSummary = backend.dragFiles.count == 1 && backend.shareSummary != nil
+        let tip = hasSummary
+            ? "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요. 요약은 자동으로 복사되니 ⌘V로 붙여 넣으세요"
+            : "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요"
         return HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.callout).lineLimit(1).truncationMode(.middle)
-                    Text("누르면 열기 · 끌어서 복사").font(.caption2).foregroundStyle(.secondary)
+                    Text(hasSummary ? "끌면 파일 복사 · 요약은 클립보드로" : "누르면 열기 · 끌어서 복사")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
             .overlay {
-                CopyOnlyDragArea(file: file, toolTip: tip) { missing in
+                CopyOnlyDragArea(file: file, toolTip: tip, onMissing: { missing in
                     backend.removeDragFile(missing)
                     backend.append("error", "파일을 찾을 수 없어 칩을 닫았습니다: \(missing.lastPathComponent)")
+                }, onDragStart: hasSummary ? { backend.copyShareSummary() } : nil)
+            }
+            if hasSummary {
+                Button { backend.copyShareSummary() } label: {
+                    Label("요약 복사", systemImage: "doc.on.clipboard").font(.caption)
                 }
+                .buttonStyle(.bordered).controlSize(.small)
+                .help("3줄 요약을 클립보드에 복사합니다")
             }
             Button { backend.removeDragFile(file) } label: {
                 Image(systemName: "xmark").font(.caption).foregroundStyle(.secondary)
@@ -390,6 +401,7 @@ private struct CopyOnlyDragArea: NSViewRepresentable {
     let toolTip: String
     let onMissing: @MainActor (URL) -> Void
     var onDropped: (@MainActor (URL) -> Void)? = nil
+    var onDragStart: (@MainActor () -> Void)? = nil
 
     func makeNSView(context: Context) -> FileChip {
         let view = FileChip(frame: .zero)
@@ -401,6 +413,7 @@ private struct CopyOnlyDragArea: NSViewRepresentable {
     func updateNSView(_ view: FileChip, context: Context) {
         view.file = file
         view.toolTip = toolTip
+        view.onDragStart = onDragStart
         let missingHandler = onMissing
         view.onMissing = { missing in
             Task { @MainActor in missingHandler(missing) }

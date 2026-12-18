@@ -1,0 +1,17 @@
+{
+ "about": "카톡 등에 보낼 파일 하나와 요약을 함께 말하면 칩 하나와 붙여 넣기용 요약이 오고, 요약 없는 완료는 요약을 비운다",
+ "steps": [
+  {"do": "close_chat", "expect": {"chat_visible": false}},
+  {"touch": ["보고서.pdf"],
+   "emit": {"type": "completed", "text": "총액 3천만원, 기한 12/20.",
+            "offer_paths": ["{dir}/보고서.pdf"], "changed_paths": [], "found_paths": ["{dir}/보고서.pdf"],
+            "share_summary": "총액 3천만원, 기한 12/20."},
+   "expect": {"drag_files": ["보고서.pdf"], "file_box": ["보고서.pdf"],
+              "share_summary": "총액 3천만원, 기한 12/20."}},
+  {"touch": ["보고서.pdf", "다른.pdf"],
+   "emit": {"type": "completed", "text": "두 파일이에요.",
+            "offer_paths": ["{dir}/보고서.pdf", "{dir}/다른.pdf"], "changed_paths": [], "found_paths": [],
+            "share_summary": "무시돼야 하는 요약"},
+   "expect": {"drag_files": ["보고서.pdf", "다른.pdf"], "share_summary": null}}
+ ]
+}

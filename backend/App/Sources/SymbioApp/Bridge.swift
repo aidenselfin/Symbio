@@ -61,6 +61,33 @@ public func asksForFile(_ text: String) -> Bool {
     return stem.isEmpty || !verbForm(stem)
 }
 
+/// "이거 카톡으로 보낼 거야, 요약 붙여줘": 파일과 요약을 한 묶음으로 내보내려는 말인지.
+// ponytail: 요약 + 보내기 말 하나만 본다. "요약해서 메일 보내줘"처럼 메일을 대신 보내 주지는 않고 칩만 더 뜬다
+public let shareWords = ["카톡", "카카오", "메일", "보낼", "보내", "공유", "첨부", "전달", "붙여"]
+public func asksShareSummary(_ text: String) -> Bool {
+    text.contains("요약") && shareWords.contains { text.contains($0) }
+}
+
+/// 공유용 요약은 짧아야 하고, 줄 수를 말하지 않았으면 세 줄 이내로 부탁하는 말을 덧붙인다.
+public func shareSummaryRequest(_ text: String) -> String {
+    guard asksShareSummary(text), !text.contains("줄") else { return text }
+    return text + " (메신저에 붙일 거니 세 줄 이내로 요약해 줘)"
+}
+
+/// 메신저에 그대로 붙일 글: 마크다운 꾸밈을 걷고 앞뒤 공백을 다듬는다. 비면 nil.
+public func shareSummaryText(_ text: String) -> String? {
+    var lines: [String] = []
+    for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        var line = String(raw).trimmingCharacters(in: .whitespaces)
+        while line.hasPrefix("#") { line.removeFirst() }
+        if line.hasPrefix("- ") || line.hasPrefix("* ") { line = "· " + line.dropFirst(2) }
+        for mark in ["**", "__", "`"] { line = line.replacingOccurrences(of: mark, with: "") }
+        lines.append(line.trimmingCharacters(in: .whitespaces))
+    }
+    let joined = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    return joined.isEmpty ? nil : joined
+}
+
 public let offerLimit = 5
 public let quickLists = ["modified": "최근 수정한 파일", "size": "용량 큰 파일"]
 public let quickLimit = offerLimit  // every listed file becomes a drag chip
@@ -172,12 +199,18 @@ public final class NativeBridge: @unchecked Sendable {  // voice fields behind `
                       "kind": .string(value.context.kind), "choices": .array(value.shownOptions.map { .string($0) })])
             case let .outcome(.completed(value)):
                 let wants = asksForFile(request) || (value.foundPaths.count == 1 && asksToFind(request))
-                emit(["type": "completed", "text": .string(value.text),
+                let share = asksShareSummary(request) && value.changedPaths.isEmpty
+                let offered = offerPaths(value.changedPaths, value.foundPaths, wantsFile: wants || share)
+                var event: JSON = ["type": "completed", "text": .string(value.text),
                       "changed_paths": .array(value.changedPaths.map { .string($0) }),
                       "found_paths": .array(value.foundPaths.map { .string($0) }),
                       "offer_file": .bool(wants),
-                      "offer_paths": .array(offerPaths(value.changedPaths, value.foundPaths, wantsFile: wants)
-                          .map { .string($0) })])
+                      "offer_paths": .array(offered.map { .string($0) })]
+                // 요약을 파일 하나와 묶어 보내려는 말이면 칩이 요약 글도 들고 있다(복사 전용, 원본은 그대로).
+                if share, offered.count == 1, let summary = shareSummaryText(value.text) {
+                    event.set("share_summary", .string(summary))
+                }
+                emit(event)
             case let .outcome(.error(text)):
                 emit(["type": "error", "text": .string(text)])
             case let .busy(busy):
@@ -256,7 +289,8 @@ public final class NativeBridge: @unchecked Sendable {  // voice fields behind `
             if state == .waitingUserInput && isFeedbackCommand(text) {
                 return refuse("질문에 먼저 답한 뒤 /feedback을 보내 주세요.")
             }
-            if worker.submit(text) {
+            let planned = state == .waitingUserInput ? text : shareSummaryRequest(text)
+            if worker.submit(planned) {
                 if state != .waitingUserInput { self.request = text }
                 inFlight = true
                 return true

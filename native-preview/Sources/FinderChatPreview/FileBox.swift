@@ -79,6 +79,9 @@ final class FileBox {
                 Toast.shared.show("error", "파일을 찾을 수 없어 칩을 닫았습니다: \(missingFile.lastPathComponent)")
             }
         }
+        // One file with a share summary: dragging the chip also copies the summary, and a button copies it by hand.
+        let hasSummary = files.count == 1 && Backend.shared.shareSummary != nil
+        if hasSummary { chip.onDragStart = { Backend.shared.copyShareSummary() } }
         let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: file.path))
         icon.frame = NSRect(x: 12, y: 10, width: 24, height: 24)
         let displayTitle = showParent
@@ -87,7 +90,8 @@ final class FileBox {
         let name = NSTextField(labelWithString: displayTitle)
         name.font = .systemFont(ofSize: 13, weight: .medium)
         name.lineBreakMode = .byTruncatingMiddle
-        name.frame = NSRect(x: 44, y: 12, width: ChipStyle.width - 84, height: 20)
+        let summaryWidth: CGFloat = hasSummary ? 76 : 0
+        name.frame = NSRect(x: 44, y: 12, width: ChipStyle.width - 84 - summaryWidth, height: 20)
         for view in [icon, name] as [NSView] { chip.addSubview(view) }
         let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "닫기")!,
                              target: self, action: #selector(close(_:)))
@@ -97,7 +101,20 @@ final class FileBox {
         close.frame = NSRect(x: ChipStyle.width - 32, y: 12, width: 20, height: 20)
         box.addSubview(chip)
         box.addSubview(close)
+        if hasSummary {
+            let copy = NSButton(title: "요약 복사", target: self, action: #selector(copySummary(_:)))
+            copy.bezelStyle = .rounded
+            copy.controlSize = .small
+            copy.font = .systemFont(ofSize: 11)
+            copy.toolTip = "3줄 요약을 복사해요. 칩을 끌어도 자동으로 복사돼요"
+            copy.frame = NSRect(x: ChipStyle.width - 32 - summaryWidth, y: 10, width: 72, height: 24)
+            box.addSubview(copy)
+        }
         return box
+    }
+
+    @objc private func copySummary(_ sender: NSButton) {
+        Backend.shared.copyShareSummary()
     }
 
     private func makePanel() -> NSPanel {
@@ -120,6 +137,8 @@ final class FileChip: NSView, NSDraggingSource {
     var file: URL?
     var onDropped: (@MainActor (URL) -> Void)?
     var onMissing: (@MainActor (URL) -> Void)?
+    /// Runs just before a drag session starts (the share summary goes to the clipboard here).
+    var onDragStart: (@MainActor () -> Void)?
     var highlightOnHover = true
     private var dragOrigin: NSPoint?
     private var isDragging = false
@@ -196,6 +215,7 @@ final class FileChip: NSView, NSDraggingSource {
             return
         }
         isDragging = true
+        onDragStart?()
         let item = NSDraggingItem(pasteboardWriter: file as NSURL)
         let icon = NSWorkspace.shared.icon(forFile: file.path)
         icon.size = NSSize(width: 32, height: 32)

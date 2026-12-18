@@ -48,6 +48,7 @@
 
 | 그 밖 | 역할 | |
 |---|---|---|
+| `web-demo/` | 브라우저 체험판. Python 표준 라이브러리만 쓰고 Swift 백엔드와 코드를 나누지 않는다 | 파일은 서버 메모리의 가상 폴더 |
 | `native-preview/` | SwiftUI 앱(SwiftPM). 화면·음성 입력·칩. 규칙은 `native-preview/AGENTS.md` | worktree에서는 실행 안 함 |
 | `evals/` | JSON 과제(`tasks/`), 결과(`results/`), 능력 점수(`benchmarks/`·`benchmark.json`), 변형(`generated/`, git 제외) | |
 | `scripts/` | `check.sh`(기능별 점검), `local-git-autosave.sh`(자동 보존), `ui_scenarios/`(화면 시나리오) | |

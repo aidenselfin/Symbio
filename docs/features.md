@@ -36,6 +36,7 @@
 | 능력 점수 벤치마크 | ✅ live 결과로만 | `symbio-dev benchmark` | `Dev/Benchmark.swift` `evals/benchmark.json` | | `Dev/BenchmarkTests` `Dev/EvalTests` | 모든 과제의 `axis`·`level`·`status` | 2026-10-28 능력 점수 |
 | 화면 반영 검사(옛 빌드 경고, 창·칩 시나리오 재생) | ✅ | `symbio-dev ui-check status` / `run` | `Dev/UICheck.swift` `scripts/ui_scenarios/` `UITest.swift` | 재생 중 몇 초간 창이 뜬다 | `Dev/DevTests` | 시나리오 5개 | 2026-11-04 |
 | **시연 대본 모드(영상 촬영용, 기본 꺼짐)** | 🟡 `SYMBIO_DEMO_SCRIPT` | `scripts/video/record_mode.sh demo` | `App/Demo.swift` `App/Bridge.swift` `VoiceInput.swift`(`SYMBIO_DEMO_VOICE`) | 모델 답과 음성 전사만 대본이고 도구·Guard·승인·Undo는 그대로, 대본에 없는 말은 도구를 부르지 않음 | `App/DemoTests` | | 2026-12-17 |
+| **웹 체험판(가상 폴더, 맥 앱과 별개 코드)** | ✅ `python3 web-demo/server.py` | `종류별로 정리해줘` | `web-demo/server.py` `web-demo/index.html` | 실제 파일을 만지지 않음, 바꾸는 일은 승인·되돌리기, 없는 기능은 코드가 바로 거절 | `web-demo/test_server.py` | `web-demo/check_features.py`(실제 모델) | 2026-12-19 |
 | 수정 세션·worktree 도구 | ✅ | | `Dev/Vibe.swift`(`symbio-dev vibe`) | | `Dev/DevTests` | | 2026-10-14 병렬 수정 세션 |
 
 지침을 고친 뒤에는 `symbio-dev eval --live --suite prompt-regression --repeat 3`으로 고정 묶음(`evals/suites/prompt-regression.json`, 축마다 고른 20개)을 돌리고, 결과의 `prompt_hash`로 어느 지침 버전인지 구분한다.

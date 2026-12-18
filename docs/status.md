@@ -6,7 +6,7 @@
 # 최근 검증
 - 2026-12-19 1.0.0 준비(맥, macOS 27.2·Swift 6.4.2, 브랜치 `t3/symbio-release-prep`): 네이티브 앱 빌드 성공.
   실제 모델(Groq gpt-oss-120b) 지침 회귀 **58/60**(무효 0. `find_choose_two`·`org_group_keyword_move` 각 2/3),
-  재생 **108/108**, 변형 L1~L3 각 **97/97**. 고친 패키지 테스트 Search 70·App 68·Dev 77 통과, 나머지 11개 패키지는 고치기 전 점검에서 모두 통과.
+  재생 **108/108**, 변형 L1~L3 각 **97/97**. 패키지 14개 테스트 **699개 통과**(앱을 띄우는 Dev·App 테스트 2개 제외).
   `scripts/check.sh full`을 한 번에 끝까지 돌린 것은 아니다(맥에 Xcode 없이 명령행 도구만 있어 테스트 매크로 경로를 손으로 넣음).
   앱을 띄우는 테스트 2개와 화면 확인은 하지 않았다. 자세한 표는 [`reviews/2026-12-19-release-prep.md`](reviews/2026-12-19-release-prep.md).
 - 2026-12-01 최근 파일 삭제 수정 + 한글 NFD→NFC 정규화·자모 보정(`work/latest-file`, `work/hangul-path-check` 병합):

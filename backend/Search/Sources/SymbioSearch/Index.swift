@@ -16,10 +16,11 @@ public protocol FileIndex: Sendable {
 }
 
 /// The index every search uses unless a caller hands another one (nil = always walk).
-/// `SYMBIO_NO_SPOTLIGHT=1` turns the real index off.
+/// Off unless `SYMBIO_SPOTLIGHT=1`: on a Mac a new file took about a minute to reach the index, and
+/// until then an older file with a similar name would look like the only match.
 public let defaultFileIndex: (any FileIndex)? = {
     #if os(macOS)
-    ProcessInfo.processInfo.environment["SYMBIO_NO_SPOTLIGHT"] == "1" ? nil : SpotlightIndex()
+    ProcessInfo.processInfo.environment["SYMBIO_SPOTLIGHT"] == "1" ? SpotlightIndex() : nil
     #else
     nil
     #endif
@@ -74,18 +75,15 @@ func indexedEntries(_ index: any FileIndex, words: [String], roots: [String], _ 
 // MARK: - Spotlight (mdfind)
 
 /// Spotlight through the `mdfind` command: no shell, a time limit and a cap on the answer.
-/// A root counts only when `mdutil` says its index is on and the index holds entries below it.
-public final class SpotlightIndex: FileIndex, @unchecked Sendable {  // `status` is behind `lock`
+/// An empty answer is no answer: a folder outside the index looks the same as one without a match.
+/// (`mdutil -s` cannot tell them apart: it knows volumes and fails on folders, seen on macOS 27.2.)
+public final class SpotlightIndex: FileIndex {
     let mdfind: String
-    let mdutil: String
     let seconds: Double
     let maxPaths: Int
-    private let lock = NSLock()
-    private var status: [String: (on: Bool, at: Date)] = [:]
 
-    public init(mdfind: String = "/usr/bin/mdfind", mdutil: String = "/usr/bin/mdutil", seconds: Double = 3, maxPaths: Int = 5000) {
+    public init(mdfind: String = "/usr/bin/mdfind", seconds: Double = 3, maxPaths: Int = 5000) {
         self.mdfind = mdfind
-        self.mdutil = mdutil
         self.seconds = seconds
         self.maxPaths = maxPaths
     }
@@ -93,10 +91,10 @@ public final class SpotlightIndex: FileIndex, @unchecked Sendable {  // `status`
     public func nameCandidates(words: [String], roots: [String]) -> [String: [String]] {
         guard !words.isEmpty, FileManager.default.isExecutableFile(atPath: mdfind) else { return [:] }
         var answers: [String: [String]] = [:]
-        for root in roots where indexIsOn(root) {
+        for root in roots {
             guard let output = run(mdfind, ["-0", "-onlyin", root, Self.query(words)]) else { continue }
             let paths = output.split(separator: 0, omittingEmptySubsequences: true).map { String(decoding: $0, as: UTF8.self) }
-            if paths.count <= maxPaths { answers[root] = paths }  // too many hits: let the walk decide
+            if !paths.isEmpty, paths.count <= maxPaths { answers[root] = paths }  // too many hits: let the walk decide
         }
         return answers
     }
@@ -110,22 +108,6 @@ public final class SpotlightIndex: FileIndex, @unchecked Sendable {  // `status`
         let forms = words.flatMap { [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping] }
             .filter { seen.insert(Array($0.unicodeScalars)).inserted }
         return forms.map { "kMDItemFSName == \"*\(escape($0))*\"cd" }.joined(separator: " || ")
-    }
-
-    private func indexIsOn(_ root: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        if let known = status[root], Date().timeIntervalSince(known.at) < 60 { return known.on }
-        let text = run(mdutil, ["-s", root]).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        // `mdutil` speaks for the whole volume; a folder in Spotlight's privacy list has no entries.
-        let on = text.contains("Indexing enabled") && indexedCount(root) > 0
-        status[root] = (on, Date())
-        return on
-    }
-
-    private func indexedCount(_ root: String) -> Int {
-        guard let data = run(mdfind, ["-count", "-onlyin", root, "kMDItemFSName == \"*\""]) else { return 0 }
-        return Int(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
 
     /// Standard output of the command, or nil when it did not start, failed or ran too long.

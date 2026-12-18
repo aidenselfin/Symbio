@@ -81,7 +81,7 @@ final class FileBox {
         }
         // One file with a share summary: dragging the chip also copies the summary, and a button copies it by hand.
         let hasSummary = files.count == 1 && Backend.shared.shareSummary != nil
-        if hasSummary { chip.onDragStart = { Backend.shared.copyShareSummary() } }
+        if hasSummary { chip.onDragStart = { _ = Backend.shared.copyShareSummary() } }
         let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: file.path))
         icon.frame = NSRect(x: 12, y: 10, width: 24, height: 24)
         let displayTitle = showParent

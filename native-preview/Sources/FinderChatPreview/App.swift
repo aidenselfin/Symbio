@@ -264,13 +264,16 @@ private struct ChatPanel: View {
         let tip = hasSummary
             ? "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요. 요약은 자동으로 복사되니 ⌘V로 붙여 넣으세요"
             : "\(file.path)\n누르면 열리고, 끌면 다른 앱에 복사돼요"
+        let hint = hasSummary ? "끌면 파일 복사 · 요약은 클립보드로" : "누르면 열기 · 끌어서 복사"
+        // Typed outside the view: as a ternary of closures inside it, Swift 6.4 gives up on the whole expression.
+        let copySummary: (@MainActor () -> Void)?
+        if hasSummary { copySummary = { _ = backend.copyShareSummary() } } else { copySummary = nil }
         return HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.callout).lineLimit(1).truncationMode(.middle)
-                    Text(hasSummary ? "끌면 파일 복사 · 요약은 클립보드로" : "누르면 열기 · 끌어서 복사")
-                        .font(.caption2).foregroundStyle(.secondary)
+                    Text(hint).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
@@ -280,10 +283,10 @@ private struct ChatPanel: View {
                 CopyOnlyDragArea(file: file, toolTip: tip, onMissing: { missing in
                     backend.removeDragFile(missing)
                     backend.append("error", "파일을 찾을 수 없어 칩을 닫았습니다: \(missing.lastPathComponent)")
-                }, onDragStart: hasSummary ? { backend.copyShareSummary() } : nil)
+                }, onDragStart: copySummary)
             }
             if hasSummary {
-                Button { backend.copyShareSummary() } label: {
+                Button { _ = backend.copyShareSummary() } label: {
                     Label("요약 복사", systemImage: "doc.on.clipboard").font(.caption)
                 }
                 .buttonStyle(.bordered).controlSize(.small)

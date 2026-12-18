@@ -6,7 +6,7 @@
 
 | 브랜치 | 남은 커밋 | 판단 | 이유 |
 |---|---|---|---|
-| `claude/spotlight-index-search` | 2 | 살림, 합침 | 파일 찾기 속도. 데모데이 피드백 |
+| `claude/spotlight-index-search` | 2 | 살림, 합치되 기본 꺼짐 | 맥에서 재 보니 새 파일이 약 1분 늦게 잡힘 |
 | `claude/share-with-summary` | 1 | 살림, 합침 | 보낼 파일에 요약 붙이기. 데모데이 피드백 |
 | `docs/spotlight-positioning` | 1 | 살림, 합침 | README의 Spotlight 비교 |
 | `demo/web-8787` | 83 | 살림, 한 커밋으로 합침 | 웹 체험판. 밤샘 루프 커밋이 많아 모음 |

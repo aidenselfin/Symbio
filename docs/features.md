@@ -7,7 +7,7 @@
 | 기능 | 상태 | 요청 예 | 코드 | 위험 분류 | 테스트 | eval 과제 | 결정 |
 |---|---|---|---|---|---|---|---|
 | 목록·읽기·요약 | ✅ | `폴더 파일 목록 보여줘` `test1.md 요약해줘` | `Planner` + filesystem MCP | 읽기(자동) | `Planner/PlannerTests` `MCP/MCPTests` | `read_summary` `preserve_unrelated` | |
-| 파일 찾기 | ✅ | `회의록 요약해줘` | `Search` | 읽기 | `Search/SearchTests` `Search/IndexTests` `Planner/FindFilesFlowTests` | `find_*` `meeting_*` `clarify_cancel` `missing_file` | 2026-12-09 Spotlight 색인으로 이름 후보 먼저(맥 실측 전) |
+| 파일 찾기 | ✅ | `회의록 요약해줘` | `Search` | 읽기 | `Search/SearchTests` `Search/IndexTests` `Planner/FindFilesFlowTests` | `find_*` `meeting_*` `clarify_cancel` `missing_file` | 2026-12-19 Spotlight 색인은 기본 꺼짐(`SYMBIO_SPOTLIGHT=1`) |
 | 크기·날짜 목록 | ✅ | `가장 용량이 큰 파일이 뭐야?` | `Search`(`list_files`) | 읽기 | `Search/SearchTests` `Planner/FindFilesFlowTests` | `target_see_*` `target_finder_sort_*` `target_finder_disk_usage` `target_read_latest_version` | 2026-10-28 크기·날짜 목록 |
 | 비슷한 파일 묶기 | ✅ | `비슷한 파일끼리 묶어서 보여줘` | `Search`(`group_files`) | 읽기(이동은 승인·Undo) | `Search/SearchTests` `Guard/GuardTests` | `org_group_*` `neg_group_without_tool` | 2026-11-11 비슷한 파일 묶기 |
 | **파일 열기(기본 앱)** | ✅ | `a.txt 열어줘` `회의 메모 열어줘` | `Finder`(`open_file`) `Planner`(열기 요청일 때만 노출) | 읽기(자동, 프로그램·스크립트·앱은 거부) | `Finder/FinderTests` `Planner/OperationFlowTests` | `target_finder_open_file` `target_connect_open_in_app` `open_file_in_subfolder` `neg_open_*` | 2026-11-04 파일 열기 |

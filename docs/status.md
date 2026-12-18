@@ -32,9 +32,7 @@
 - 개발: 화면 반영 검사(`symbio-dev ui-check`), 지침을 `CLAUDE.md`·`AGENTS.md`·스킬로 나눔.
 
 # 미완료·다음 작업
-00. Spotlight 색인 파일 찾기(`claude/spotlight-index-search`): 맥에서 실측하지 못했다(작성 서버는 리눅스).
-    `mdfind`·`mdutil` 출력 형식, 한글 NFD 이름 질의, 큰 폴더 전후 시간은 맥에서 확인해야 한다. 리눅스 참고치: 파일 18,001개에서
-    `walk()` 0.32초, 후보 검증 0.0003초(Spotlight 질의 시간 제외). 문제가 있으면 `SYMBIO_NO_SPOTLIGHT=1`로 끈다.
+00. Spotlight 색인 검색은 맥 실측 뒤 기본으로 껐다(새 파일이 약 1분 늦게 들어옴, decisions.md 2026-12-19). 켜려면 `SYMBIO_SPOTLIGHT=1`.
 0a. 요약 붙여 보내기(브랜치 `claude/share-with-summary`): 리눅스에는 AppKit·SQLite3가 없어 빌드와 `swift test`를 못 돌렸다. 말 판별·요약 다듬기 함수(`asksShareSummary`·`shareSummaryRequest`·`shareSummaryText`)만 따로 실행해 맞는 것을 봤다. **맥에서 `scripts/check.sh full`부터 돌리고** 아래를 확인:
     ① 파일을 창에 끌어다 놓고 "이거 카톡으로 보낼 거야, 요약 붙여줘" → 칩에 `요약 복사` 버튼이 보이는가(창 열림·닫힘 둘 다)
     ② 칩을 카톡 입력창에 끌어 파일이 첨부되고, 이어서 ⌘V로 요약이 붙는가(끌기 시작 때 알림이 뜨는가)

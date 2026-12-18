@@ -42,6 +42,11 @@ public enum MakeCases {
                 files.set((folder.isEmpty ? "" : folder + "/") + "\(stem)_old\(ext)", "decoy")
             }
         }
+        // A task that picks by date sets ages; an added file without one would be the newest of all.
+        if var ages = task["ages"], ages.objectValue != nil {
+            for name in files.keys where task["files"]?[name] == nil { ages.set(name, 365) }
+            out.set("ages", ages)
+        }
         out.set("files", files)
         return out
     }

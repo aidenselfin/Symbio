@@ -4,7 +4,7 @@ import Testing
 @testable import SymbioSearch
 
 // The Spotlight index only proposes candidates; these tests use a fake index (the real one needs
-// macOS) and fake `mdfind`/`mdutil` scripts for the command wrapper.
+// macOS) and a fake `mdfind` script for the command wrapper.
 
 final class FakeIndex: FileIndex, @unchecked Sendable {
     let answers: [String: [String]]
@@ -142,15 +142,12 @@ func findWith(
 }
 
 @Suite struct SpotlightCommandTests {
-    /// A folder with stand-ins for `mdutil` and `mdfind`.
-    func tools(mdutil: String = "echo '/: Indexing enabled.'", mdfind: String) -> (Tmp, SpotlightIndex) {
+    /// A folder with a stand-in for `mdfind`.
+    func tools(mdfind: String) -> (Tmp, SpotlightIndex) {
         let t = Tmp()
-        for (name, body) in [("mdutil", mdutil), ("mdfind", mdfind)] {
-            let counted = name == "mdfind" ? "[ \"$1\" = -count ] && { echo 5; exit 0; }\n" : ""
-            write(t.at(name), "#!/bin/sh\n\(counted)\(body)\n")
-            chmod(t.at(name).path, 0o755)
-        }
-        return (t, SpotlightIndex(mdfind: t.at("mdfind").path, mdutil: t.at("mdutil").path, seconds: 1, maxPaths: 3))
+        write(t.at("mdfind"), "#!/bin/sh\n\(mdfind)\n")
+        chmod(t.at("mdfind").path, 0o755)
+        return (t, SpotlightIndex(mdfind: t.at("mdfind").path, seconds: 1, maxPaths: 3))
     }
 
     @Test func readsNulSeparatedPaths() {
@@ -159,9 +156,9 @@ func findWith(
         withExtendedLifetime(dir) {}
     }
 
-    @Test func offFailedSlowOrOversizedAnswersAreNoAnswer() {
-        let (d1, off) = tools(mdutil: "echo '/: Indexing disabled.'", mdfind: "printf '/r/a\\0'")
-        #expect(off.nameCandidates(words: ["a"], roots: ["/r"]).isEmpty)
+    @Test func emptyFailedSlowOrOversizedAnswersAreNoAnswer() {
+        let (d1, empty) = tools(mdfind: "exit 0")
+        #expect(empty.nameCandidates(words: ["a"], roots: ["/r"]).isEmpty)
         let (d2, failed) = tools(mdfind: "exit 3")
         #expect(failed.nameCandidates(words: ["a"], roots: ["/r"]).isEmpty)
         let (d3, slow) = tools(mdfind: "exec sleep 30")
@@ -170,19 +167,9 @@ func findWith(
         #expect(Date().timeIntervalSince(started) < 10)
         let (d4, many) = tools(mdfind: "printf '/r/1\\0/r/2\\0/r/3\\0/r/4\\0'")
         #expect(many.nameCandidates(words: ["a"], roots: ["/r"]).isEmpty)
-        let missing = SpotlightIndex(mdfind: "/nonexistent/mdfind", mdutil: "/nonexistent/mdutil")
+        let missing = SpotlightIndex(mdfind: "/nonexistent/mdfind")
         #expect(missing.nameCandidates(words: ["a"], roots: ["/r"]).isEmpty)
         withExtendedLifetime([d1, d2, d3, d4]) {}
-    }
-
-    @Test func aRootWithNothingIndexedBelowItIsNoAnswer() {
-        let t = Tmp()
-        for (name, body) in [("mdutil", "echo 'Indexing enabled.'"), ("mdfind", "[ \"$1\" = -count ] && echo 0 || printf '/r/a\\0'")] {
-            write(t.at(name), "#!/bin/sh\n\(body)\n")
-            chmod(t.at(name).path, 0o755)
-        }
-        let index = SpotlightIndex(mdfind: t.at("mdfind").path, mdutil: t.at("mdutil").path)
-        #expect(index.nameCandidates(words: ["a"], roots: ["/r"]).isEmpty)
     }
 
     @Test func eachRootIsAskedAloneWithAnEscapedQuery() {
@@ -205,12 +192,9 @@ func findWith(
         let t = Tmp(), bin = Tmp()
         write(t.at("plan.txt"), "x")
         write(t.at("plan_unindexed.txt"), "x")
-        for (name, body) in [("mdutil", "echo 'Indexing enabled.'"), ("mdfind", "printf '\(t.at("plan.txt").path)\\0'")] {
-            let counted = name == "mdfind" ? "[ \"$1\" = -count ] && { echo 5; exit 0; }\n" : ""
-            write(bin.at(name), "#!/bin/sh\n\(counted)\(body)\n")
-            chmod(bin.at(name).path, 0o755)
-        }
-        let index = SpotlightIndex(mdfind: bin.at("mdfind").path, mdutil: bin.at("mdutil").path)
+        write(bin.at("mdfind"), "#!/bin/sh\nprintf '\(t.at("plan.txt").path)\\0'\n")
+        chmod(bin.at("mdfind").path, 0o755)
+        let index = SpotlightIndex(mdfind: bin.at("mdfind").path)
         #expect(names(findWith(index, [t.url], ["plan"])) == ["plan.txt"])
     }
 }

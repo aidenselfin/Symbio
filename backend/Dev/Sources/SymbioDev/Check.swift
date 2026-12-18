@@ -35,7 +35,10 @@ public enum Check {
             let lines = (done.output + done.error).split(separator: "\n").map(String.init)
             // ponytail: an incremental build repeats no warnings for unchanged files; a clean
             // build (-Xswiftc -warnings-as-errors) would, at the cost of rebuilding every package.
-            let warnings = lines.filter { $0.contains("warning:") }
+            let warnings = lines.filter {
+                // The linker's note about a search path the installed tools do not have says nothing about our code.
+                $0.contains("warning:") && !$0.contains("ld: warning: search path")
+            }
             let summary = lines.filter {
                 ["passed", "L1", "L2", "L3", "Build complete"].contains(where: $0.hasPrefix) || $0.contains("Test run with")
             }

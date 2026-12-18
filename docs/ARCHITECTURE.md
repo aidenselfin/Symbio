@@ -35,7 +35,7 @@
 | `Planner` | 시스템 프롬프트, 요청별 도구 노출, 모델 루프, 검색·삭제·이동 규칙, 결과 타입(`Completed` `Clarification` `ApprovalRequired` `Error`) | 파일 8개·약 2,900줄: 고칠 함수 주변만 읽는다 |
 | `Guard` | 도구 위험 분류(`classifyTool`·`writeTools`), 승인 발급·검증(`executeApproved`), 읽기 도구 실행 | 새 도구는 여기에 분류를 추가해야 한다 |
 | `Runtime` | 단일 실행 상태 머신(`RuntimeController`: IDLE→PLANNING→…), 취소, 피드백 연결 | |
-| `Search` | `local__find_files`(이름→폴더→내용 단계 검색, 이름 후보는 Spotlight 색인 먼저), `local__list_files`(크기·날짜 목록), `local__group_files`(비슷한 파일 묶기) | |
+| `Search` | `local__find_files`(이름→폴더→내용 단계 검색, `SYMBIO_SPOTLIGHT=1`이면 이름 후보를 Spotlight 색인에서 먼저), `local__list_files`(크기·날짜 목록), `local__group_files`(비슷한 파일 묶기) | |
 | `FileOps` | `local__move_file` `local__copy_file` `local__create_directory` | |
 | `Delete` | `local__delete_files`(백업 후 삭제) | |
 | `Convert` | `local__convert_file`(승인 쓰기), `local__read_document`(pdf·docx 읽기), hwpx 풀기(`Hwpx.swift`) | |

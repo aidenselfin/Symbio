@@ -48,7 +48,10 @@ private func script() throws -> DemoScript {
 }
 
 @Test func demoScriptFillsTheNewestFileOfTheGivenKinds() throws {
-    let folder = NSTemporaryDirectory() + "demo-latest-\(UUID().uuidString)"
+    // macOS lists a folder below /var as /private/var, so start from the real path.
+    let real = try #require(realpath(NSTemporaryDirectory(), nil))
+    defer { free(real) }
+    let folder = String(cString: real) + "/demo-latest-\(UUID().uuidString)"
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     try "a".write(toFile: folder + "/old.heic", atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)],

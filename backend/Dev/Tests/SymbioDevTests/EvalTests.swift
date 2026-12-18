@@ -255,6 +255,14 @@ func mainSeen(_ argv: [String], _ tasks: [JSON], status: String = "completed") a
         #expect(out["expect"] == Self.task["expect"] && Self.task["files"] == ["a.txt": "x"])
     }
 
+    @Test func addedFilesNeverBecomeTheNewest() {
+        var dated = Self.task
+        dated.set("ages", ["a.txt": 1])
+        let ages = MakeCases.mutate(dated, 2)["ages"]
+        #expect(ages?["a.txt"] == 1 && ages?["zz_noise/n000.txt"] == 365 && ages?["a_old.txt"] == 365)
+        #expect(MakeCases.mutate(Self.task, 2)["ages"] == nil)
+    }
+
     @Test func sameTaskSameVariant() { #expect(MakeCases.mutate(Self.task, 2) == MakeCases.mutate(Self.task, 2)) }
 
     @Test func pickMatchesPython() {  // int(sha256(id).hexdigest(), 16) % 3
